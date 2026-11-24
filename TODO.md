@@ -22,8 +22,9 @@ new `@tokenbound/ethers` package. Delete items as they land.
   - It says the SDK has no ethers in its dependency graph. That's false until
     the LayerZero item above lands.
   - It gives the tarball as "~80 kB". It is now 52.9 kB.
-  - It doesn't say viem is now a peer dependency. That's breaking: users must
-    install viem themselves.
+  - It doesn't say viem is now a peer dependency. npm 7+ and pnpm 8+ add a
+    missing peer automatically, but an app whose own viem range falls outside
+    ours gets an install error (npm) or a warning (pnpm).
   - It doesn't mention the separate CommonJS types or the tsdown build. The
     ethers build output is now `dist/index.{js,cjs}`.
 - **Give CI a Base RPC endpoint.** The end-to-end delivery tests fork Base:
@@ -47,10 +48,18 @@ new `@tokenbound/ethers` package. Delete items as they land.
 - **ESM-only.** Dropping CJS would remove the `.d.cts` output and the risk of
   loading two copies of the SDK in one app. Node 22's `require(esm)` makes this
   more reasonable, but it's still breaking for CJS users on older Node.
-- **viem peer range.** The range is `^2.57.7` only because that's the one
-  version we've tested. npm 7+ fails the install on a peer conflict, so users on
-  older viem 2.x are blocked. Test an older version (say 2.21) and widen the
-  range if it passes.
+- **Lower the viem peer minimum to `^2.23.0`?** It is `^2.57.7`, which is stricter
+  than needed. If an app's own range rules it out (an exact `2.21.0`, or
+  `~2.21.0`), npm 7+ refuses to install the SDK (`ERESOLVE`) and pnpm warns.
+  Apps on `^2.x` get a newer viem instead. Tested against older versions:
+  - Below 2.14.1, ESM imports fail: viem has no `getCode`.
+  - From 2.14.1 to 2.15.1, `signMessage` signs raw bytes instead of rejecting
+    them.
+  - 2.16.0 is the oldest version where every viem and ethers suite passes.
+  - 2.23.0 passes every suite too, and is the oldest tested minor whose types
+    are also clean with `skipLibCheck` off.
+  - `npm audit` flags `ws` and `viem` on 2.16, 2.21 and 2.25, and nothing on
+    2.58.6. Recommend a current viem in the README whatever the minimum is.
 - **Release process.**
   - Releases are a manual GitHub release, with no changesets action.
   - `@tokenbound/ethers` depends on `@tokenbound/sdk` through `workspace:^`.
