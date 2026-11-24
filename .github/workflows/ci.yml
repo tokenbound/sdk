@@ -93,3 +93,49 @@ jobs:
         run: pnpm --filter @tokenbound/sdk test
         env:
           VITE_ANVIL_MAINNET_FORK_ENDPOINT: ${{ secrets.VITE_ANVIL_MAINNET_FORK_ENDPOINT }}
+
+  # The oldest viem the published peer range allows. Everything else here runs
+  # on the catalog's viem, which would not notice the range becoming untrue.
+  viem-minimum:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # Read from the peer ranges, so the job follows them when they change.
+      - name: Install the minimum viem
+        run: |
+          min=$(node -p "require('./packages/sdk/package.json').peerDependencies.viem.replace('^', '')")
+          sed -i.bak -E "s/^  viem: .*/  viem: $min/" pnpm-workspace.yaml
+          pnpm install --no-frozen-lockfile
+          for pkg in sdk ethers; do
+            range=$(node -p "require('./packages/$pkg/package.json').peerDependencies.viem")
+            installed=$(node -p "require('./packages/$pkg/node_modules/viem/package.json').version")
+            echo "$pkg: peer range $range, installed $installed"
+            if [ "$range" != "^$installed" ]; then
+              echo "::error::@tokenbound/$pkg declares viem $range but is being tested on $installed"
+              exit 1
+            fi
+          done
+
+      - name: Build packages
+        run: pnpm build
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      # Includes signMessage.test.ts: viem before 2.16.0 signs raw bytes that it
+      # should reject.
+      - name: Unit and type tests (@tokenbound/sdk)
+        run: pnpm test:unit
+
+      - name: Ethers version-boundary tests (@tokenbound/ethers)
+        run: pnpm --filter @tokenbound/ethers test:versions

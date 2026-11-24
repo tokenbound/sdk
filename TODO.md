@@ -48,18 +48,6 @@ new `@tokenbound/ethers` package. Delete items as they land.
 - **ESM-only.** Dropping CJS would remove the `.d.cts` output and the risk of
   loading two copies of the SDK in one app. Node 22's `require(esm)` makes this
   more reasonable, but it's still breaking for CJS users on older Node.
-- **Lower the viem peer minimum to `^2.23.0`?** It is `^2.57.7`, which is stricter
-  than needed. If an app's own range rules it out (an exact `2.21.0`, or
-  `~2.21.0`), npm 7+ refuses to install the SDK (`ERESOLVE`) and pnpm warns.
-  Apps on `^2.x` get a newer viem instead. Tested against older versions:
-  - Below 2.14.1, ESM imports fail: viem has no `getCode`.
-  - From 2.14.1 to 2.15.1, `signMessage` signs raw bytes instead of rejecting
-    them.
-  - 2.16.0 is the oldest version where every viem and ethers suite passes.
-  - 2.23.0 passes every suite too, and is the oldest tested minor whose types
-    are also clean with `skipLibCheck` off.
-  - `npm audit` flags `ws` and `viem` on 2.16, 2.21 and 2.25, and nothing on
-    2.58.6. Recommend a current viem in the README whatever the minimum is.
 - **Release process.**
   - Releases are a manual GitHub release, with no changesets action.
   - `@tokenbound/ethers` depends on `@tokenbound/sdk` through `workspace:^`.
@@ -73,6 +61,10 @@ new `@tokenbound/ethers` package. Delete items as they land.
 
 ## Later
 
+- **Recommend a current viem in the READMEs.** The peer minimum is 2.23.0, but
+  `npm audit` flags `ws` and `viem` on 2.16, 2.21 and 2.25, and nothing on
+  2.58.6. Don't lower the minimum below 2.16.0: older viem signs raw bytes that
+  `signMessage` should reject. CI's `viem-minimum` job tests the minimum.
 - **Convert the V2 JSON ABIs to `as const` TypeScript.** They are
   `ERC6551RegistryV2.json` and `IERC6551AccountV2.json`. This gives typed ABIs,
   removes tsdown's CommonJS-declaration warning, and stops tsdown pretty-printing
