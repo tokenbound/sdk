@@ -2,6 +2,7 @@
 	"name": "tokenbound-monorepo",
 	"version": "0.0.0",
 	"description": "",
+	"packageManager": "pnpm@10.31.0",
 	"scripts": {
 		"build": "pnpm --filter @tokenbound/sdk build && pnpm --filter @tokenbound/ethers build",
 		"test": "pnpm --filter @tokenbound/sdk test && pnpm --filter @tokenbound/ethers test",
@@ -25,10 +26,5 @@
 		"@changesets/cli": "^2.26.2",
 		"husky": "^8.0.3",
 		"typescript": "catalog:"
-	},
-	"pnpm": {
-		"overrides": {
-			"@walletconnect/logger>pino": "10.0.0"
-		}
 	}
 }
