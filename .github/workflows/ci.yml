@@ -83,12 +83,14 @@ jobs:
         run: pnpm --filter @tokenbound/ethers test
         env:
           VITE_ANVIL_MAINNET_FORK_ENDPOINT: ${{ secrets.VITE_ANVIL_MAINNET_FORK_ENDPOINT }}
+          VITE_ANVIL_BASE_FORK_ENDPOINT: ${{ secrets.VITE_ANVIL_BASE_FORK_ENDPOINT }}
 
       # Anvil-backed viem integration suite.
       - name: Integration tests (@tokenbound/sdk)
         run: pnpm --filter @tokenbound/sdk test
         env:
           VITE_ANVIL_MAINNET_FORK_ENDPOINT: ${{ secrets.VITE_ANVIL_MAINNET_FORK_ENDPOINT }}
+          VITE_ANVIL_BASE_FORK_ENDPOINT: ${{ secrets.VITE_ANVIL_BASE_FORK_ENDPOINT }}
 
   # The oldest viem the published peer range allows. Everything else here runs
   # on the catalog's viem, which would not notice the range becoming untrue.

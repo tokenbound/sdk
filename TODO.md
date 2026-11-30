@@ -27,12 +27,6 @@ new `@tokenbound/ethers` package. Delete items as they land.
     ours gets an install error (npm) or a warning (pnpm).
   - It doesn't mention the separate CommonJS types or the tsdown build. The
     ethers build output is now `dist/index.{js,cjs}`.
-- **Give CI a Base RPC endpoint.** The end-to-end delivery tests fork Base:
-  `crossChainDelivery.test.ts` in the SDK, and `TestCrossChainDelivery.test.ts`
-  in ethers, once per ethers version. That's three Base forks per CI run, and
-  CI only passes `VITE_ANVIL_MAINNET_FORK_ENDPOINT`, so all three use the
-  public `https://mainnet.base.org`. Add a `VITE_ANVIL_BASE_FORK_ENDPOINT`
-  secret before it gets rate-limited.
 
 ## Open questions
 
@@ -58,6 +52,45 @@ new `@tokenbound/ethers` package. Delete items as they land.
 - **npm trusted publishing.** Releases now get provenance, but publishing still
   uses the long-lived `NPM_ACCESS_TOKEN`. Trusted publishing (OIDC) removes the
   token. It needs npm 11.5+ in CI and a one-time setup on npmjs.com.
+
+## Potential changes
+
+- **Give the ethers suites a fork endpoint locally.** The SDK's `.env.local`
+  and `.env.test` point both forks at a dRPC key. The ethers suites load no
+  `.env`, so locally they still use the public fallbacks: `eth.drpc.org` for
+  mainnet and `mainnet.base.org` for Base. drpc's public rate limit (HTTP 429)
+  has failed the pre-commit hook.
+  - Fix: add an untracked `packages/ethers/.env.local` with the two
+    `VITE_ANVIL_*_FORK_ENDPOINT` values.
+  - Sharing the SDK's files through `envDir: "../sdk"` would also load
+    `VITE_MAINNET_PRIVATE_KEY` into the ethers tests.
+- **Have anvil retry longer after a 429.** Since 2026-11-30, CI and the local
+  SDK suites fork through a personal free dRPC key. CI reads it from the
+  `VITE_ANVIL_MAINNET_FORK_ENDPOINT` and `VITE_ANVIL_BASE_FORK_ENDPOINT`
+  secrets.
+  - The key is rate-limited too: 25 requests a second, and about 2.5M a month
+    from 2026-12-01. Every run that uses it shares those limits.
+  - On 2026-11-30, a pre-commit hook run failed with "You reached free plan
+    rate limit" while a CI run was using the key at the same time.
+  - PRs from forks don't get secrets, and contributors may not have a key.
+    Those runs use the public fallbacks, which have failed CI the same way.
+  - Fix: raise anvil's `retries` and `forkRetryBackoff` in
+    `createForkInstance` and `createBaseForkInstance`, for every endpoint.
+    prool passes both through. Anvil would then wait out the limit instead of
+    failing.
+  - The fork tests' 5-second timeout would need raising too.
+  - Not tried yet.
+- **Upgrade local anvil.** Run `foundryup`. The pre-commit hook failed twice on
+  an anvil 1.6.0-nightly (April 2026) panic; stable is 1.10.0. Failed fork
+  requests may have caused the panics, so upgrading may not be enough. CI
+  installs Foundry without pinning a version, so local and CI can differ.
+- **Use exact versions in the pnpm catalog.** Some entries are ranges
+  (`viem: ~2.58.6`, `vite: ^5.4.21`). The lockfile already fixes what gets
+  installed, so this only makes upgrades explicit. It doesn't affect the
+  published viem peer range.
+- **Set `minimumReleaseAge` in `pnpm-workspace.yaml`.** It refuses package
+  versions published too recently, a guard against compromised releases. pnpm 12
+  does this by default (one day), but we pin pnpm 10, where it is off.
 
 ## Later
 
