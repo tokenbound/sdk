@@ -55,35 +55,38 @@ new `@tokenbound/ethers` package. Delete items as they land.
 
 ## Potential changes
 
-- **Give the ethers suites a fork endpoint locally.** The SDK's `.env.local`
-  and `.env.test` point both forks at a dRPC key. The ethers suites load no
-  `.env`, so locally they still use the public fallbacks: `eth.drpc.org` for
-  mainnet and `mainnet.base.org` for Base. drpc's public rate limit (HTTP 429)
-  has failed the pre-commit hook.
-  - Fix: add an untracked `packages/ethers/.env.local` with the two
-    `VITE_ANVIL_*_FORK_ENDPOINT` values.
-  - Sharing the SDK's files through `envDir: "../sdk"` would also load
-    `VITE_MAINNET_PRIVATE_KEY` into the ethers tests.
-- **Have anvil retry longer after a 429.** Since 2026-11-30, CI and the local
-  SDK suites fork through a personal free dRPC key. CI reads it from the
-  `VITE_ANVIL_MAINNET_FORK_ENDPOINT` and `VITE_ANVIL_BASE_FORK_ENDPOINT`
-  secrets.
-  - The key is rate-limited too: 25 requests a second, and about 2.5M a month
-    from 2026-12-01. Every run that uses it shares those limits.
-  - On 2026-11-30, a pre-commit hook run failed with "You reached free plan
-    rate limit" while a CI run was using the key at the same time.
-  - PRs from forks don't get secrets, and contributors may not have a key.
-    Those runs use the public fallbacks, which have failed CI the same way.
+- **Have anvil retry longer after a 429.** Every fork endpoint the tests use
+  is rate-limited:
+  - CI's mainnet forks use a personal free dRPC key, from the
+    `VITE_ANVIL_MAINNET_FORK_ENDPOINT` secret. It allows 25 requests a second,
+    and about 2.5M a month from 2026-12-01.
+  - Base forks use the public `mainnet.base.org` everywhere. On 2026-11-30 the
+    key was tried for Base too. It hit "You reached free plan rate limit" at
+    low request volume, both locally and in CI, so the Base secret was
+    removed. dRPC's docs say some networks have their own free-tier limits.
+    `ci.yml` still passes `secrets.VITE_ANVIL_BASE_FORK_ENDPOINT`. While the
+    secret is unset it arrives empty, and the tests use the default.
+  - Local runs and PRs from forks have no key: PRs from forks don't get
+    secrets. They fork mainnet through a public RPC, `eth.drpc.org` by
+    default, whose 429s have failed both CI and the pre-commit hook.
   - Fix: raise anvil's `retries` and `forkRetryBackoff` in
     `createForkInstance` and `createBaseForkInstance`, for every endpoint.
     prool passes both through. Anvil would then wait out the limit instead of
     failing.
   - The fork tests' 5-second timeout would need raising too.
   - Not tried yet.
-- **Upgrade local anvil.** Run `foundryup`. The pre-commit hook failed twice on
-  an anvil 1.6.0-nightly (April 2026) panic; stable is 1.10.0. Failed fork
-  requests may have caused the panics, so upgrading may not be enough. CI
-  installs Foundry without pinning a version, so local and CI can differ.
+- **Let the ethers suites share the SDK's fork settings.** The ethers suites
+  only read `.env` files in `packages/ethers`, so endpoints set for the SDK
+  don't reach them. Without their own file they fall back to `eth.drpc.org`.
+  - For now, each contributor adds an untracked `packages/ethers/.env.local`.
+    `*.local` is already in `.gitignore`.
+  - Sharing the SDK's files through `envDir: "../sdk"` would also load
+    `VITE_MAINNET_PRIVATE_KEY` into the ethers tests.
+- **Pin the Foundry version in CI.** `foundry-toolchain@v1` installs whatever
+  version it defaults to, so CI's anvil and a contributor's can differ.
+  Locally, the pre-commit hook failed twice on an anvil 1.6.0-nightly panic.
+  There have been no panics since upgrading to 1.10.1 on 2026-11-30, though
+  that's only a few runs.
 - **Use exact versions in the pnpm catalog.** Some entries are ranges
   (`viem: ~2.58.6`, `vite: ^5.4.21`). The lockfile already fixes what gets
   installed, so this only makes upgrades explicit. It doesn't affect the
