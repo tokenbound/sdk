@@ -11,6 +11,7 @@ import {
 	type BatchCall,
 	CALL_OPERATIONS,
 	type CallData,
+	type CheckLockParams,
 	type CreateAccountParams,
 	deconstructBytecode as deconstructBytecodeFromHex,
 	ERC_6551_DEFAULT,
@@ -24,11 +25,15 @@ import {
 	encodeExecuteBatch,
 	encodeExecuteCall,
 	encodeExecution,
+	encodeLock,
+	encodeLockStatusReads,
 	encodeNFTTransfer,
 	type GetAccountParams,
 	getAccountAddress,
 	getImplementationName,
 	hasBytecode,
+	type LockParams,
+	type LockStatus,
 	type MultiCallTx,
 	type NFTTransferParams,
 	type PossibleENSAddress,
@@ -39,6 +44,7 @@ import {
 	type SegmentedERC6551Bytecode,
 	type TBImplementationVersion,
 	type TokenboundAccountNFT,
+	toLockStatus,
 	toProtocolDeploymentStatus,
 	VALID_SIGNER_MAGIC_VALUE,
 } from "@tokenbound/sdk"
@@ -68,12 +74,15 @@ export type TokenboundEthersClientOptions = {
 // below so `import type { GetAccountParams } from "@tokenbound/ethers"` works.
 export type {
 	BatchCall,
+	CheckLockParams,
 	CreateAccountParams,
 	ERC20TransferParams,
 	ETHTransferParams,
 	ExecuteBatchParams,
 	ExecuteParams,
 	GetAccountParams,
+	LockParams,
+	LockStatus,
 	NFTTransferParams,
 }
 
@@ -300,7 +309,49 @@ export class TokenboundClient {
 		return await this.sendTransaction(preparedBatch)
 	}
 
-	/** Checks whether the signer is a valid signer for a tokenbound account. */
+	/**
+	 * Prepares a lock on a tokenbound account without sending it. `lockedUntil`
+	 * must be in the future, and at most 365 days after the transaction lands.
+	 * V3 accounts only.
+	 */
+	public async prepareLock(params: LockParams): Promise<CallData> {
+		return encodeLock(params, this.deployment)
+	}
+
+	/**
+	 * Locks a tokenbound account until `lockedUntil`. While locked, the account
+	 * can't execute, change its permissions or overrides, or be locked again, so
+	 * the lock can't be lifted early. Only the account's owner can lock it.
+	 * V3 accounts only.
+	 */
+	public async lock(params: LockParams): Promise<Hex> {
+		const preparedLock = await this.prepareLock(params)
+		return await this.sendTransaction(preparedLock)
+	}
+
+	/**
+	 * Reports whether a tokenbound account is locked, and until when:
+	 * `{ isLocked, lockedUntil }`, where `lockedUntil` is `null` unless the
+	 * account is locked. An account that isn't deployed is reported as
+	 * unlocked. V3 accounts only.
+	 */
+	public async checkLock({ account }: CheckLockParams): Promise<LockStatus> {
+		const reads = encodeLockStatusReads(account, this.deployment)
+
+		// Independent reads: one round trip rather than two on a slow transport.
+		const [isLocked, lockedUntil] = await Promise.all([
+			this.adapter.call(reads.isLocked),
+			this.adapter.call(reads.lockedUntil),
+		])
+
+		return toLockStatus({ isLocked, lockedUntil })
+	}
+
+	/**
+	 * Checks whether the signer is a valid signer for a tokenbound account.
+	 * Doesn't consider locks: a valid signer of a locked account still can't
+	 * execute.
+	 */
 	public async isValidSigner({
 		account,
 	}: {

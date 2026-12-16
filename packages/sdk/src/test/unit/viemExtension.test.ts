@@ -62,11 +62,13 @@ describe("tokenboundActions decorator", () => {
 			"prepareCreateAccount",
 			"prepareExecution",
 			"prepareExecuteBatch",
+			"prepareLock",
 			"checkAccountDeployment",
 			"checkProtocolDeployment",
 			"deconstructBytecode",
 			"getNFT",
 			"isValidSigner",
+			"checkLock",
 		]) {
 			expect(typeof (client.tokenbound as never)[method]).toBe("function")
 		}
@@ -102,6 +104,7 @@ describe("tokenboundActions decorator", () => {
 			"createAccount",
 			"execute",
 			"executeBatch",
+			"lock",
 			"transferNFT",
 			"transferETH",
 			"transferERC20",

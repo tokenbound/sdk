@@ -8,6 +8,7 @@
 import {
 	type Abi,
 	type Address,
+	decodeFunctionResult,
 	encodeFunctionData,
 	getAddress,
 	type Hex,
@@ -26,7 +27,7 @@ import type {
 import { TBVersion } from "../types"
 import { CALL_OPERATIONS, type CallOperation } from "../types/operations"
 import { segmentBytecode } from "../utils/segmentBytecode"
-import { multicall3AuthenticatedABI } from "./abis"
+import { erc6551AccountV3ABI, multicall3AuthenticatedABI } from "./abis"
 import {
 	ERC_6551_DEFAULT,
 	ERC_6551_LEGACY_V2,
@@ -368,6 +369,109 @@ export function encodeExecuteBatch(
 			],
 		}),
 	}
+}
+
+/** Throws unless the client targets V3 accounts, the only ones with a lock. */
+function assertLockSupported(
+	deployment: Pick<ResolvedDeployment, "supportsV3">,
+	method: string,
+): void {
+	if (!deployment.supportsV3) {
+		throw new Error(
+			`${method} needs a V3 account. Legacy V2 accounts don't have a lock.`,
+		)
+	}
+}
+
+/**
+ * Encodes a V3 `lock`. Until `lockedUntil`, the account refuses to execute,
+ * change its permissions or overrides, or lock again, so a lock can't be lifted
+ * or shortened. Only the account's owner can send it, and the contract rejects
+ * a time more than 365 days after the transaction lands. Throws on a legacy V2
+ * deployment, an invalid date, or a time that has already passed.
+ */
+export function encodeLock(
+	params: { account: Address; lockedUntil: Date },
+	deployment: Pick<ResolvedDeployment, "supportsV3">,
+): CallData {
+	const { account, lockedUntil } = params
+
+	assertLockSupported(deployment, "lock")
+	if (!(lockedUntil instanceof Date) || Number.isNaN(lockedUntil.getTime())) {
+		throw new Error("lockedUntil must be a valid Date.")
+	}
+	if (lockedUntil.getTime() <= Date.now()) {
+		throw new Error(
+			`lockedUntil must be in the future, got ${lockedUntil.toISOString()}.`,
+		)
+	}
+
+	return {
+		to: account,
+		value: 0n,
+		data: encodeFunctionData({
+			abi: erc6551AccountV3ABI,
+			functionName: "lock",
+			// The contract takes whole seconds. Round up, so the account never
+			// unlocks before the time asked for.
+			args: [BigInt(Math.ceil(lockedUntil.getTime() / 1000))],
+		}),
+	}
+}
+
+/** An account's lock, as `checkLock` reports it. */
+export type LockStatus = {
+	/** True while the account is locked, by the chain's clock. */
+	isLocked: boolean
+	/** When the lock ends, or `null` when the account isn't locked. */
+	lockedUntil: Date | null
+}
+
+/**
+ * The two reads `checkLock` makes, `isLocked()` and `lockedUntil()`, as calls
+ * to send with `eth_call`. Throws on a legacy V2 deployment.
+ */
+export function encodeLockStatusReads(
+	account: Address,
+	deployment: Pick<ResolvedDeployment, "supportsV3">,
+): Record<"isLocked" | "lockedUntil", { to: Address; data: Hex }> {
+	assertLockSupported(deployment, "checkLock")
+	const read = (functionName: "isLocked" | "lockedUntil") => ({
+		to: account,
+		data: encodeFunctionData({ abi: erc6551AccountV3ABI, functionName }),
+	})
+	return { isLocked: read("isLocked"), lockedUntil: read("lockedUntil") }
+}
+
+/**
+ * Builds a `LockStatus` from the raw results of `encodeLockStatusReads`. Empty
+ * results mean nothing is deployed at the address, and an undeployed account
+ * can't be locked. `lockedUntil` is `null` unless the account is locked, so the
+ * two fields always agree, even if the reads landed on different blocks.
+ */
+export function toLockStatus(results: {
+	isLocked: Hex | undefined
+	lockedUntil: Hex | undefined
+}): LockStatus {
+	const unlocked: LockStatus = { isLocked: false, lockedUntil: null }
+	const isEmpty = (data: Hex | undefined) => !data || data === "0x"
+	if (isEmpty(results.isLocked) || isEmpty(results.lockedUntil)) {
+		return unlocked
+	}
+
+	const isLocked = decodeFunctionResult({
+		abi: erc6551AccountV3ABI,
+		functionName: "isLocked",
+		data: results.isLocked as Hex,
+	})
+	if (!isLocked) return unlocked
+
+	const lockedUntil = decodeFunctionResult({
+		abi: erc6551AccountV3ABI,
+		functionName: "lockedUntil",
+		data: results.lockedUntil as Hex,
+	})
+	return { isLocked: true, lockedUntil: new Date(Number(lockedUntil) * 1000) }
 }
 
 /**

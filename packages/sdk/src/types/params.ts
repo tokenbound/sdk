@@ -141,6 +141,17 @@ export type ExecuteBatchParams = Prettify<{
 }>
 export type PrepareExecuteBatchParams = ExecuteBatchParams
 
+export type LockParams = Prettify<{
+	account: `0x${string}`
+	/** When the lock ends. At most 365 days after the transaction lands. */
+	lockedUntil: Date
+}>
+export type PrepareLockParams = LockParams
+
+export type CheckLockParams = Prettify<{
+	account: `0x${string}`
+}>
+
 export type ValidSignerParams = Prettify<{
 	account: `0x${string}`
 	data?: string

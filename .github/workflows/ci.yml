@@ -137,3 +137,4 @@ jobs:
         run: |
           pnpm --filter @tokenbound/ethers test:versions
           pnpm --filter @tokenbound/ethers test:execute
+          pnpm --filter @tokenbound/ethers test:lock

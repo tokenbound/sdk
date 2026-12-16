@@ -25,6 +25,7 @@ import type {
 } from "../types"
 import {
 	checkAccountDeployment,
+	checkLock,
 	checkProtocolDeployment,
 	createAccount,
 	deconstructBytecode,
@@ -36,11 +37,15 @@ import {
 	getAccount,
 	getNFT,
 	isValidSigner,
+	type LockActionParams,
+	type LockStatus,
+	lock,
 	type PrepareCreateAccountActionParams,
 	type ProtocolDeploymentStatus,
 	prepareCreateAccount,
 	prepareExecuteBatch,
 	prepareExecution,
+	prepareLock,
 	signMessage,
 	type TokenboundConfig,
 	type TokenboundWalletClient,
@@ -64,6 +69,8 @@ export type TokenboundPublicActions = {
 	prepareExecution: (params: ExecuteActionParams) => Promise<CallData>
 	/** Encodes a batch of calls from a tokenbound account without sending it. */
 	prepareExecuteBatch: (params: ExecuteBatchActionParams) => Promise<CallData>
+	/** Encodes a lock on a tokenbound account without sending it. */
+	prepareLock: (params: LockActionParams) => Promise<CallData>
 	/** Returns true when the account has been deployed on-chain. */
 	checkAccountDeployment: (params: {
 		accountAddress: Address
@@ -81,6 +88,8 @@ export type TokenboundPublicActions = {
 		account: Address
 		signerAddress?: Address
 	}) => Promise<boolean>
+	/** Reports whether a tokenbound account is locked, and until when. */
+	checkLock: (params: { account: Address }) => Promise<LockStatus>
 }
 
 /** Additional actions available only when the client can sign/send. */
@@ -93,6 +102,8 @@ export type TokenboundWalletActions = {
 	execute: (params: ExecuteActionParams) => Promise<Hex>
 	/** Runs a batch of calls from a tokenbound account in one transaction. */
 	executeBatch: (params: ExecuteBatchActionParams) => Promise<Hex>
+	/** Locks a tokenbound account until a given time. It can't be unlocked early. */
+	lock: (params: LockActionParams) => Promise<Hex>
 	/** Transfers an ERC721/ERC1155 out of a tokenbound account. */
 	transferNFT: (params: TransferNFTActionParams) => Promise<Hex>
 	/** Transfers ETH out of a tokenbound account. */
@@ -146,6 +157,7 @@ export function tokenboundActions(config: TokenboundConfig = {}) {
 				prepareExecution(viemClient, params, config),
 			prepareExecuteBatch: (params) =>
 				prepareExecuteBatch(viemClient, params, config),
+			prepareLock: (params) => prepareLock(viemClient, params, config),
 			checkAccountDeployment: (params) =>
 				checkAccountDeployment(viemClient, params),
 			checkProtocolDeployment: () =>
@@ -153,9 +165,11 @@ export function tokenboundActions(config: TokenboundConfig = {}) {
 			deconstructBytecode: (params) => deconstructBytecode(viemClient, params),
 			getNFT: (params) => getNFT(viemClient, params),
 			isValidSigner: (params) => isValidSigner(viemClient, params, config),
+			checkLock: (params) => checkLock(viemClient, params, config),
 			createAccount: (params) => createAccount(walletClient, params, config),
 			execute: (params) => execute(walletClient, params, config),
 			executeBatch: (params) => executeBatch(walletClient, params, config),
+			lock: (params) => lock(walletClient, params, config),
 			transferNFT: (params) => transferNFT(walletClient, params, config),
 			transferETH: (params) => transferETH(walletClient, params, config),
 			transferERC20: (params) => transferERC20(walletClient, params, config),

@@ -9,12 +9,15 @@ export { type EthersAdapter, resolveAdapter } from "./adapter"
 export { detectEthersVersion } from "./detect"
 export {
 	type BatchCall,
+	type CheckLockParams,
 	type CreateAccountParams,
 	type ERC20TransferParams,
 	type ETHTransferParams,
 	type ExecuteBatchParams,
 	type ExecuteParams,
 	type GetAccountParams,
+	type LockParams,
+	type LockStatus,
 	type NFTTransferParams,
 	TokenboundClient,
 	type TokenboundEthersClientOptions,

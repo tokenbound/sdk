@@ -2,6 +2,7 @@
 
 export {
 	checkAccountDeployment,
+	checkLock,
 	checkProtocolDeployment,
 	createAccount,
 	deconstructBytecode,
@@ -13,11 +14,15 @@ export {
 	getAccount,
 	getNFT,
 	isValidSigner,
+	type LockActionParams,
+	type LockStatus,
+	lock,
 	type PrepareCreateAccountActionParams,
 	type ProtocolDeploymentStatus,
 	prepareCreateAccount,
 	prepareExecuteBatch,
 	prepareExecution,
+	prepareLock,
 	signMessage,
 	type TokenboundConfig,
 	type TokenboundWalletClient,

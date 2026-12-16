@@ -125,6 +125,9 @@ describe("viem extension typing", () => {
 		expectTypeOf(client.tokenbound).toHaveProperty("prepareExecuteBatch")
 		expectTypeOf(client.tokenbound).not.toHaveProperty("execute")
 		expectTypeOf(client.tokenbound).not.toHaveProperty("executeBatch")
+		expectTypeOf(client.tokenbound).toHaveProperty("prepareLock")
+		expectTypeOf(client.tokenbound).toHaveProperty("checkLock")
+		expectTypeOf(client.tokenbound).not.toHaveProperty("lock")
 	})
 
 	it("exposes write actions for the wagmi `Address | undefined` shape", () => {

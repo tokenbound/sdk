@@ -80,8 +80,8 @@ await tokenboundClient.transferETH({
 ### Supported methods
 
 `getAccount`, `prepareCreateAccount`, `createAccount`, `prepareExecution`,
-`execute`, `prepareExecuteBatch`, `executeBatch`, `prepareExecuteCall` /
-`executeCall` (legacy V2), `isValidSigner`,
+`execute`, `prepareExecuteBatch`, `executeBatch`, `prepareLock`, `lock`,
+`checkLock`, `prepareExecuteCall` / `executeCall` (legacy V2), `isValidSigner`,
 `checkAccountDeployment`, `deconstructBytecode`, `getNFT`, `transferNFT`,
 `transferETH`, `transferERC20`, `signMessage`.
 
@@ -105,6 +105,33 @@ await tokenboundClient.executeBatch({
 ```
 
 Batches need a V3 account and run on the client's own chain.
+
+### Locking an account
+
+`lock` freezes an account until a time you choose, for example while its NFT is
+listed for sale. `checkLock` reports whether it's locked, and until when.
+`prepareLock` returns the transaction without sending it.
+
+```ts
+await tokenboundClient.lock({
+  account,
+  lockedUntil: new Date("2027-03-01"),
+})
+
+const { isLocked, lockedUntil } = await tokenboundClient.checkLock({ account })
+// lockedUntil is a Date while the account is locked, otherwise null
+```
+
+- **A lock can't be lifted early.** While locked, the account can't execute,
+  change its permissions or overrides, or be locked again, so the end time
+  can't be moved either way.
+- **It doesn't stop signing.** The owner can still sign for the account, and
+  `isValidSigner` still returns `true`. Overrides set before the lock keep
+  running.
+- `lockedUntil` must be in the future, and at most 365 days after the
+  transaction lands. Only the account's owner can lock it.
+
+Locks need a V3 account.
 
 ### Execution operations
 

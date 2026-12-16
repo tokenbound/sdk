@@ -41,13 +41,17 @@ import {
 	encodeERC20Transfer,
 	encodeETHTransfer,
 	encodeExecuteBatch,
+	encodeLock,
+	encodeLockStatusReads,
 	encodeNFTTransfer,
 	getAccountAddress,
 	hasBytecode,
+	type LockStatus,
 	type ProtocolDeploymentStatus,
 	prepareCreateAccountTx,
 	type ResolvedDeployment,
 	resolveDeployment,
+	toLockStatus,
 	toProtocolDeploymentStatus,
 	VALID_SIGNER_MAGIC_VALUE,
 } from "../protocol"
@@ -118,6 +122,12 @@ export type ExecuteBatchActionParams = {
 		 */
 		operation?: CallOperation
 	}[]
+}
+
+export type LockActionParams = {
+	account: Address
+	/** When the lock ends. At most 365 days after the transaction lands. */
+	lockedUntil: Date
 }
 
 export type TransferNFTActionParams = {
@@ -342,6 +352,58 @@ export async function executeBatch<
 	return await sendTx(client, preparedBatch)
 }
 
+/**
+ * Encodes a lock on a tokenbound account, without sending it. V3 accounts only.
+ */
+export async function prepareLock(
+	_client: Client,
+	params: LockActionParams,
+	config: TokenboundConfig = {},
+): Promise<CallData> {
+	return encodeLock(params, resolveDeployment(config))
+}
+
+/**
+ * Locks a tokenbound account until `lockedUntil`. While locked, the account
+ * can't execute, change its permissions or overrides, or be locked again, so
+ * the lock can't be lifted early. Only the account's owner can lock it. V3
+ * accounts only.
+ */
+export async function lock<
+	chain extends Chain | undefined,
+	account extends Account | undefined,
+>(
+	client: TokenboundWalletClient<chain, account>,
+	params: LockActionParams,
+	config: TokenboundConfig = {},
+): Promise<Hex> {
+	const preparedLock = await prepareLock(client, params, config)
+	return await sendTx(client, preparedLock)
+}
+
+/**
+ * Reports whether a tokenbound account is locked, and until when. An account
+ * that isn't deployed is reported as unlocked. V3 accounts only.
+ */
+export async function checkLock(
+	client: Client,
+	params: { account: Address },
+	config: TokenboundConfig = {},
+): Promise<LockStatus> {
+	const reads = encodeLockStatusReads(params.account, resolveDeployment(config))
+
+	// Independent reads: one round trip rather than two on a slow transport.
+	const [isLocked, lockedUntil] = await Promise.all([
+		call(client, reads.isLocked),
+		call(client, reads.lockedUntil),
+	])
+
+	return toLockStatus({
+		isLocked: isLocked.data,
+		lockedUntil: lockedUntil.data,
+	})
+}
+
 /** Transfers an ERC721/ERC1155 out of a tokenbound account. */
 export async function transferNFT<
 	chain extends Chain | undefined,
@@ -489,7 +551,10 @@ export async function getNFT(
 	return { tokenContract, tokenId, chainId }
 }
 
-/** Checks whether the client's account is a valid signer for a tokenbound account. */
+/**
+ * Checks whether the client's account is a valid signer for a tokenbound account.
+ * Doesn't consider locks: a valid signer of a locked account still can't execute.
+ */
 export async function isValidSigner(
 	client: Client,
 	params: { account: Address; signerAddress?: Address },
@@ -561,5 +626,5 @@ async function sendTx<
 	} as Parameters<typeof sendTransaction>[1])
 }
 
-export type { ProtocolDeploymentStatus } from "../protocol"
+export type { LockStatus, ProtocolDeploymentStatus } from "../protocol"
 export type { ResolvedDeployment }

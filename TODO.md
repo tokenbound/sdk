@@ -73,15 +73,13 @@ be thin wrappers in both clients and the viem actions. (Compared against
 - **Permissions (`setPermissions`):** let other addresses, such as bots or
   session keys, execute and sign for the account. They reset when the
   top-level NFT changes hands.
-- **Lock (`lock`, `isLocked`):** freeze the account for up to 365 days, for
-  example while its NFT is listed for sale.
 - **Overrides (`setOverrides`):** route chosen function selectors to custom
   contracts, run in the account's sandbox. This is the plugin mechanism.
 - **ERC-4337 smart account:** a viem `toSmartAccount` adapter (EntryPoint v0.6)
   would allow bundlers and paymasters, for example gasless transactions.
 - **Upgrades (`upgradeTo`, `upgradeToAndCall`):** move an account to another
   implementation that the Tokenbound guardian contract trusts.
-- **Reads:** the owner and top-level owner, `state()`, lock status, and
+- **Reads:** the owner and top-level owner, `state()`, and
   permission and override lookups. `state()` changes on every account action,
   so apps can use it to detect stale signatures.
 - **Contract signatures:** sign in the `v = 0` format, so a nested account or a

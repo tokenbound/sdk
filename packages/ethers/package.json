@@ -43,7 +43,7 @@
 	},
 	"scripts": {
 		"build": "tsc --noEmit && tsdown",
-		"test": "pnpm typecheck && pnpm test:versions && pnpm test:execute && pnpm test:fixtures &&pnpm test:crosschain && pnpm test:delivery && pnpm test:all && pnpm test:v2",
+		"test": "pnpm typecheck && pnpm test:versions && pnpm test:execute && pnpm test:lock && pnpm test:fixtures &&pnpm test:crosschain && pnpm test:delivery && pnpm test:all && pnpm test:v2",
 		"clean": "rm -rf node_modules/ dist/",
 		"lint": "biome lint .",
 		"format": "biome format .",
@@ -51,6 +51,7 @@
 		"test:fixtures": "vitest --watch=false run src/test/TestSharedFixtures.test.ts",
 		"test:versions": "vitest --watch=false run src/test/TestEthersVersions.test.ts",
 		"test:execute": "vitest --watch=false run src/test/TestExecuteOperation.test.ts src/test/TestExecuteBatch.test.ts src/test/TestExecuteCallData.test.ts",
+		"test:lock": "vitest --watch=false run src/test/TestLock.test.ts",
 		"test:all": "vitest --watch=false run src/test/TestAllEthers.test.ts",
 		"test:crosschain": "vitest --watch=false run src/test/TestCrossChain.test.ts",
 		"test:delivery": "vitest --watch=false run src/test/TestCrossChainDelivery.test.ts",
