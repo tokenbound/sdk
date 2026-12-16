@@ -84,6 +84,22 @@ await tokenboundClient.transferETH({
 `checkAccountDeployment`, `deconstructBytecode`, `getNFT`, `transferNFT`,
 `transferETH`, `transferERC20`, `signMessage`.
 
+### Execution operations
+
+`execute` and `prepareExecution` take an optional `operation`. **Leave it
+unset.** The default, `CALL`, is right for almost everything.
+
+| `operation` | What it does | Use it for |
+| --- | --- | --- |
+| `CALL` (default) | Calls `to` with `data` and `value`. | Transfers, contract calls: nearly everything. |
+| `DELEGATECALL` | Runs the code at `to` as the account, through the account's sandbox. | Helper code that has to act as the account. Only use code you trust: it can move anything the account holds. |
+| `CREATE` | Deploys `data` as contract creation code, sending it `value`. `to` is ignored. | Deploying a contract from the account. |
+| `CREATE2` | Same, but `data` is a 32-byte salt followed by the creation code, which fixes the new address in advance. | A deployment whose address you need to know beforehand. |
+
+Import the values with `import { CALL_OPERATIONS } from "@tokenbound/ethers"`.
+Operations other than `CALL` need a V3 account and a call on the client's own
+chain. Otherwise they throw.
+
 ### Legacy V2 deployments
 
 Pin the legacy ERC-6551 V2 deployment with `version`, or point at a custom

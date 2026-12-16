@@ -112,7 +112,14 @@ export type ExecuteCallParams = Prettify<{
 export type PrepareExecuteCallParams = ExecuteCallParams
 
 export type ExecuteParams = Prettify<
-	ExecuteCallParams & { operation?: CallOperation; chainId?: number }
+	ExecuteCallParams & {
+		/**
+		 * How the account runs the call. Leave unset: the default, `CALL`, is
+		 * right for almost everything. See `CALL_OPERATIONS`.
+		 */
+		operation?: CallOperation
+		chainId?: number
+	}
 >
 export type PrepareExecutionParams = ExecuteParams
 

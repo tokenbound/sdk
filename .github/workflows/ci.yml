@@ -133,5 +133,7 @@ jobs:
       - name: Unit and type tests (@tokenbound/sdk)
         run: pnpm test:unit
 
-      - name: Ethers version-boundary tests (@tokenbound/ethers)
-        run: pnpm --filter @tokenbound/ethers test:versions
+      - name: Ethers offline tests (@tokenbound/ethers)
+        run: |
+          pnpm --filter @tokenbound/ethers test:versions
+          pnpm --filter @tokenbound/ethers test:operations

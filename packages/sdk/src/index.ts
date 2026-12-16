@@ -6,6 +6,7 @@
 // Library-independent protocol layer: deterministic derivation and pure
 // calldata encoding, usable without any client.
 export {
+	assertExecutionOperation,
 	computeAccount,
 	deconstructBytecode,
 	encodeCrossChainCall,
@@ -51,6 +52,7 @@ export type {
 	BytecodeParams,
 	Call3,
 	CallData,
+	CallOperation,
 	ComputeAccountParams,
 	CreateAccountParams,
 	ERC20TransferParams,

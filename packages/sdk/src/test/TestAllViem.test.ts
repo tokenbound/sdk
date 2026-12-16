@@ -19,6 +19,7 @@ import {
 	zora1155,
 } from "@tokenbound/test-fixtures"
 import {
+	concat,
 	createTestClient,
 	createWalletClient,
 	decodeEventLog,
@@ -28,21 +29,30 @@ import {
 	formatEther,
 	getAddress,
 	getContract,
+	getContractAddress,
 	http,
 	isAddress,
 	isHex,
 	type PublicClient,
+	pad,
 	parseAbiParameters,
 	parseUnits,
 	type SignableMessage,
+	toHex,
 	type WalletClient,
+	zeroAddress,
 } from "viem"
 import { privateKeyToAccount } from "viem/accounts"
 import { mainnet, zora } from "viem/chains"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { type CreateAccountParams, TokenboundClient } from "../"
 import { ERC_6551_DEFAULT, ERC_6551_LEGACY_V2 } from "../protocol/constants"
-import { type Call3, type TBImplementationVersion, TBVersion } from "../types"
+import {
+	CALL_OPERATIONS,
+	type Call3,
+	type TBImplementationVersion,
+	TBVersion,
+} from "../types"
 import { resolvePossibleENS } from "../utils"
 import {
 	ethToWei,
@@ -54,6 +64,11 @@ import {
 } from "./utils"
 
 const TIMEOUT = 60000 // default 10000
+
+/** Runtime code of a contract that returns 42 from any call. */
+const RUNTIME_CODE = "0x602a60005260206000f3"
+/** Creation code that deploys RUNTIME_CODE: PUSH10 it, MSTORE, RETURN those 10 bytes. */
+const CREATION_CODE = "0x69602a60005260206000f3600052600a6016f3"
 const ANVIL_USER_0 = getAddress(ANVIL_ACCOUNTS[0].address)
 const ANVIL_USER_1 = getAddress(ANVIL_ACCOUNTS[1].address)
 
@@ -849,6 +864,66 @@ describe.each(ENABLED_TESTS)(
 						expect(executedCallTxHash).toMatch(ADDRESS_REGEX)
 						expect(transactionReceipt.status).toBe("success")
 					})
+				},
+				TIMEOUT,
+			)
+
+			// The account deploys a contract whose runtime code is RUNTIME_CODE.
+			// Before `operation` was honoured these were sent as CALLs to the zero
+			// address: the transaction succeeded and nothing was deployed.
+			v3OnlyIt(
+				"can deploy a contract with operation CREATE",
+				async () => {
+					await ensureTBA()
+					// A contract's nonce counts the contracts it has created.
+					const nonce = await publicClient.getTransactionCount({
+						address: ZORA721_TBA_ADDRESS,
+					})
+					const expected = getContractAddress({
+						from: ZORA721_TBA_ADDRESS,
+						nonce: BigInt(nonce),
+					})
+
+					const hash = await tokenboundClient.execute({
+						account: ZORA721_TBA_ADDRESS,
+						to: zeroAddress,
+						value: 0n,
+						data: CREATION_CODE,
+						operation: CALL_OPERATIONS.CREATE,
+					})
+
+					expect((await getReceipt(hash)).status).toBe("success")
+					expect(await publicClient.getCode({ address: expected })).toBe(
+						RUNTIME_CODE,
+					)
+				},
+				TIMEOUT,
+			)
+
+			v3OnlyIt(
+				"can deploy a contract with operation CREATE2",
+				async () => {
+					await ensureTBA()
+					const salt = pad(toHex(6551))
+					const expected = getContractAddress({
+						opcode: "CREATE2",
+						from: ZORA721_TBA_ADDRESS,
+						salt,
+						bytecode: CREATION_CODE,
+					})
+
+					const hash = await tokenboundClient.execute({
+						account: ZORA721_TBA_ADDRESS,
+						to: zeroAddress,
+						value: 0n,
+						data: concat([salt, CREATION_CODE]),
+						operation: CALL_OPERATIONS.CREATE2,
+					})
+
+					expect((await getReceipt(hash)).status).toBe("success")
+					expect(await publicClient.getCode({ address: expected })).toBe(
+						RUNTIME_CODE,
+					)
 				},
 				TIMEOUT,
 			)

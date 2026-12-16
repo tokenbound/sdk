@@ -263,6 +263,31 @@ export async function prepareCreateAccountTx(
 }
 
 /**
+ * Throws if an execution's `operation` can't be sent as asked. Legacy V2
+ * accounts and cross-chain calls only support `CALL`; anything else would be
+ * sent as a `CALL` without the caller knowing.
+ */
+export function assertExecutionOperation(params: {
+	operation: CallOperation
+	supportsV3: boolean
+	crossChain: boolean
+}): void {
+	const { operation, supportsV3, crossChain } = params
+	if (operation === CALL_OPERATIONS.CALL) return
+
+	if (!supportsV3) {
+		throw new Error(
+			`operation ${operation} needs a V3 account. Legacy V2 accounts only support CALL (0).`,
+		)
+	}
+	if (crossChain) {
+		throw new Error(
+			`operation ${operation} can't be used cross-chain. Cross-chain execution only supports CALL (0).`,
+		)
+	}
+}
+
+/**
  * Encodes a same-chain execution call against a tokenbound account.
  * Cross-chain encoding needs a public client for fee quoting and therefore
  * lives in the viem layer.

@@ -3,6 +3,8 @@
 // Depends on @tokenbound/sdk for all ERC-6551 protocol logic. The dependency
 // direction is strictly @tokenbound/ethers → @tokenbound/sdk.
 
+// Re-exported so ethers users don't need a direct @tokenbound/sdk dependency.
+export { CALL_OPERATIONS, type CallOperation } from "@tokenbound/sdk"
 export { type EthersAdapter, resolveAdapter } from "./adapter"
 export { detectEthersVersion } from "./detect"
 export {

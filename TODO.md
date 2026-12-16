@@ -27,16 +27,6 @@ new `@tokenbound/ethers` package. Delete items as they land.
     ours gets an install error (npm) or a warning (pnpm).
   - It doesn't mention the separate CommonJS types or the tsdown build. The
     ethers build output is now `dist/index.{js,cjs}`.
-- **Make `execute`'s `operation` work, or remove it.** `ExecuteParams` accepts
-  `operation` (`DELEGATECALL`, `CREATE`, `CREATE2`), but both
-  `TokenboundClient`s ignore it and always send `CALL`. A `CREATE` with `to`
-  set to the zero address then sends `value` there and succeeds, deploying
-  nothing. `main` has the same bug.
-  - Fix: pass it through. `encodeExecution` already supports it. Reject
-    non-`CALL` operations on V2 and cross-chain.
-  - Non-`CALL` operations let the account deploy contracts (`CREATE`,
-    `CREATE2`) or run helper code as itself (`DELEGATECALL`, through its
-    sandbox).
 
 ## Open questions
 
@@ -80,7 +70,7 @@ be thin wrappers in both clients and the viem actions. (Compared against
   modelled on viem's `walletClient.deployContract`. It would take `abi`,
   `bytecode`, constructor `args`, and an optional `value` and `salt` (`CREATE2`
   when a salt is given, `CREATE` otherwise). It would return the transaction
-  hash and the new contract's address. It needs the `operation` fix above.
+  hash and the new contract's address.
 - **Permissions (`setPermissions`):** let other addresses, such as bots or
   session keys, execute and sign for the account. They reset when the
   top-level NFT changes hands.

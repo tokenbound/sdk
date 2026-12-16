@@ -6,6 +6,8 @@
 // layer — nothing is reimplemented here.
 
 import {
+	assertExecutionOperation,
+	CALL_OPERATIONS,
 	type CallData,
 	type CreateAccountParams,
 	deconstructBytecode as deconstructBytecodeFromHex,
@@ -200,9 +202,24 @@ export class TokenboundClient {
 	 * Returns prepared transaction to execute on a tokenbound account.
 	 *
 	 * A `chainId` other than the client's routes the call through LayerZero.
+	 * Leave `operation` unset: the default, `CALL`, is right for almost
+	 * everything. See `CALL_OPERATIONS`.
 	 */
 	public async prepareExecution(params: ExecuteParams): Promise<CallData> {
-		const { account, to, value, data, chainId = this.chainId } = params
+		const {
+			account,
+			to,
+			value,
+			data,
+			chainId = this.chainId,
+			operation = CALL_OPERATIONS.CALL,
+		} = params
+
+		assertExecutionOperation({
+			operation,
+			supportsV3: this.deployment.supportsV3,
+			crossChain: chainId !== this.chainId,
+		})
 
 		if (!this.deployment.supportsV3) {
 			return await this.prepareExecuteCall(params)
@@ -237,14 +254,14 @@ export class TokenboundClient {
 			to,
 			value,
 			data: data as Hex,
+			operation,
 		})
 	}
 
 	/** Executes a call from a tokenbound account. */
 	public async execute(params: ExecuteParams): Promise<Hex> {
-		if (!this.deployment.supportsV3) {
-			return await this.executeCall(params)
-		}
+		// prepareExecution checks `operation` and falls back to the legacy V2
+		// executeCall encoding on V2 deployments.
 		const prepared = await this.prepareExecution(params)
 		return await this.sendPrepared(prepared)
 	}

@@ -35,6 +35,7 @@ import {
 } from "viem/actions"
 
 import {
+	assertExecutionOperation,
 	deconstructBytecode as deconstructBytecodeFromHex,
 	encodeERC20Transfer,
 	encodeETHTransfer,
@@ -63,7 +64,7 @@ import type {
 	TokenboundAccountNFT,
 } from "../types"
 import type { PossibleENSAddress } from "../types/addresses"
-import { CALL_OPERATIONS } from "../types/operations"
+import { CALL_OPERATIONS, type CallOperation } from "../types/operations"
 import type { Prettify } from "../types/prettify"
 import { resolvePossibleENS } from "../utils"
 
@@ -94,6 +95,11 @@ export type ExecuteActionParams = {
 	to: Address
 	value: bigint
 	data: Hex
+	/**
+	 * How the account runs the call. Leave unset: the default, `CALL`, is
+	 * right for almost everything. See `CALL_OPERATIONS`.
+	 */
+	operation?: CallOperation
 	chainId?: number
 }
 
@@ -220,10 +226,15 @@ export async function prepareExecution(
 	config: TokenboundConfig = {},
 ): Promise<CallData> {
 	const deployment = resolveDeployment(config)
-	const { account, to, value, data } = params
+	const { account, to, value, data, operation = CALL_OPERATIONS.CALL } = params
 	const originChainId = clientChainId(client)
 	const destinationChainId = params.chainId ?? originChainId
-	const operation = CALL_OPERATIONS.CALL
+
+	assertExecutionOperation({
+		operation,
+		supportsV3: deployment.supportsV3,
+		crossChain: originChainId !== destinationChainId,
+	})
 
 	if (!deployment.supportsV3) {
 		const { encodeExecuteCall } = await import("../protocol/core")
@@ -248,7 +259,14 @@ export async function prepareExecution(
 			destinationChainId,
 		})
 
-		executionArgs = [crossChainTo, crossChainValue, crossChainData, operation]
+		// The account CALLs the LayerZero executor; assertExecutionOperation has
+		// already rejected any other operation for a cross-chain call.
+		executionArgs = [
+			crossChainTo,
+			crossChainValue,
+			crossChainData,
+			CALL_OPERATIONS.CALL,
+		]
 		executionValue = crossChainValue
 	}
 

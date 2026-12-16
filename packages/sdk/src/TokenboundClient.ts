@@ -13,6 +13,7 @@ import {
 } from "viem"
 import { version as TB_SDK_VERSION } from "../package.json"
 import {
+	assertExecutionOperation,
 	deconstructBytecode as deconstructBytecodeFromHex,
 	encodeERC20Transfer,
 	encodeETHTransfer,
@@ -291,13 +292,26 @@ class TokenboundClient {
 	 * @param {string} params.to The contract address to execute the call on
 	 * @param {bigint} params.value The value to send, in wei
 	 * @param {string} params.data The encoded operation calldata to send
+	 * @param {CallOperation} [params.operation] How the account runs the call. Leave unset: the default, CALL, is right for almost everything. See CALL_OPERATIONS.
 	 * @returns a Promise with prepared transaction to execute on a tokenbound account. Can be sent via `sendTransaction` on a viem WalletClient.
 	 */
 	public async prepareExecution(
 		params: PrepareExecutionParams,
 	): Promise<CallData> {
-		const { account, to, value, data, chainId = this.chainId } = params
-		const operation = CALL_OPERATIONS.CALL
+		const {
+			account,
+			to,
+			value,
+			data,
+			chainId = this.chainId,
+			operation = CALL_OPERATIONS.CALL,
+		} = params
+
+		assertExecutionOperation({
+			operation,
+			supportsV3: this.deployment.supportsV3,
+			crossChain: chainId !== this.chainId,
+		})
 
 		if (!this.deployment.supportsV3) {
 			return await this.prepareExecuteCall(params)
@@ -306,7 +320,8 @@ class TokenboundClient {
 		let executionArgs = [to, value, data, operation]
 		let executionValue = 0n
 
-		// Handle cross-chain call encoding
+		// Handle cross-chain call encoding. The account CALLs the LayerZero
+		// executor; assertExecutionOperation has already rejected anything else.
 		if (this.chainId !== chainId) {
 			const {
 				to: crossChainTo,
@@ -330,7 +345,12 @@ class TokenboundClient {
 				destinationChainId: chainId,
 			})
 
-			executionArgs = [crossChainTo, crossChainValue, crossChainData, operation]
+			executionArgs = [
+				crossChainTo,
+				crossChainValue,
+				crossChainData,
+				CALL_OPERATIONS.CALL,
+			]
 			executionValue = crossChainValue
 		}
 
@@ -353,13 +373,12 @@ class TokenboundClient {
 	 * @param {string} params.to The contract address to execute the call on
 	 * @param {bigint} params.value The value to send, in wei
 	 * @param {string} params.data The encoded operation calldata to send
+	 * @param {CallOperation} [params.operation] How the account runs the call. Leave unset: the default, CALL, is right for almost everything. See CALL_OPERATIONS.
 	 * @returns a Promise that resolves to the transaction hash of the executed call
 	 */
 	public async execute(params: ExecuteParams): Promise<Hex> {
-		if (!this.deployment.supportsV3) {
-			return await this.executeCall(params)
-		}
-
+		// prepareExecution checks `operation` and falls back to the legacy V2
+		// executeCall encoding on V2 deployments.
 		const preparedExecution = await this.prepareExecution(params)
 		return await this.sendTransaction(preparedExecution)
 	}
