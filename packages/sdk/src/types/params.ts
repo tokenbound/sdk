@@ -60,8 +60,7 @@ export type ERC20TransferParams = Prettify<{
 }>
 
 type ImplementationAddress =
-	| `0x${string}`
-	| typeof ERC_6551_LEGACY_V2.IMPLEMENTATION.ADDRESS
+	`0x${string}` | typeof ERC_6551_LEGACY_V2.IMPLEMENTATION.ADDRESS
 
 export type TokenboundClientOptions = Prettify<{
 	/**

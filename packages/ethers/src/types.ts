@@ -40,7 +40,6 @@ export type Ethers5SignableMessage = ArrayLike<number> | string
 export type Ethers6SignableMessage = string | Uint8Array
 /** Any message either ethers major version can sign. */
 export type EthersSignableMessage =
-	| Ethers5SignableMessage
-	| Ethers6SignableMessage
+	Ethers5SignableMessage | Ethers6SignableMessage
 
 export type { Address, Hex }

@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.5.14/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
 	"files": {
 		"includes": ["**", "!**/node_modules/**/*", "!**/dist/**/*"]
 	},
@@ -23,6 +23,8 @@
 			}
 		}
 	},
+	"markdown": { "formatter": { "enabled": false } },
+	"yaml": { "formatter": { "enabled": false } },
 	"javascript": {
 		"formatter": {
 			"trailingCommas": "all",
