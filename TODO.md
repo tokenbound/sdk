@@ -27,6 +27,16 @@ new `@tokenbound/ethers` package. Delete items as they land.
     ours gets an install error (npm) or a warning (pnpm).
   - It doesn't mention the separate CommonJS types or the tsdown build. The
     ethers build output is now `dist/index.{js,cjs}`.
+- **Make `execute`'s `operation` work, or remove it.** `ExecuteParams` accepts
+  `operation` (`DELEGATECALL`, `CREATE`, `CREATE2`), but both
+  `TokenboundClient`s ignore it and always send `CALL`. A `CREATE` with `to`
+  set to the zero address then sends `value` there and succeeds, deploying
+  nothing. `main` has the same bug.
+  - Fix: pass it through. `encodeExecution` already supports it. Reject
+    non-`CALL` operations on V2 and cross-chain.
+  - Non-`CALL` operations let the account deploy contracts (`CREATE`,
+    `CREATE2`) or run helper code as itself (`DELEGATECALL`, through its
+    sandbox).
 
 ## Open questions
 
@@ -53,7 +63,47 @@ new `@tokenbound/ethers` package. Delete items as they land.
   uses the long-lived `NPM_ACCESS_TOKEN`. Trusted publishing (OIDC) removes the
   token. It needs npm 11.5+ in CI and a one-time setup on npmjs.com.
 
-## Potential changes
+## Potential changes: V3 account features
+
+The V3 account contract supports more than the SDK exposes. Most of these would
+be thin wrappers in both clients and the viem actions. (Compared against
+`tokenbound/contracts`, unchanged since March 2024, and the SDK's V3 ABI.)
+
+- **`executeBatch`:** several calls from one account in one transaction.
+- **`executeNested`:** the owner at the top of a nesting chain runs calls on an
+  inner account directly, even if the accounts in between aren't deployed. The
+  SDK would build the ownership proof.
+- **Multi-account execution:** calls on several accounts in one transaction,
+  through the authenticated multicall forwarder. The SDK only uses the
+  forwarder for `createAccount`'s `appendedCalls`.
+- **`deployContract`:** a new method that deploys a contract from the account,
+  modelled on viem's `walletClient.deployContract`. It would take `abi`,
+  `bytecode`, constructor `args`, and an optional `value` and `salt` (`CREATE2`
+  when a salt is given, `CREATE` otherwise). It would return the transaction
+  hash and the new contract's address. It needs the `operation` fix above.
+- **Permissions (`setPermissions`):** let other addresses, such as bots or
+  session keys, execute and sign for the account. They reset when the
+  top-level NFT changes hands.
+- **Lock (`lock`, `isLocked`):** freeze the account for up to 365 days, for
+  example while its NFT is listed for sale.
+- **Overrides (`setOverrides`):** route chosen function selectors to custom
+  contracts, run in the account's sandbox. This is the plugin mechanism.
+- **ERC-4337 smart account:** a viem `toSmartAccount` adapter (EntryPoint v0.6)
+  would allow bundlers and paymasters, for example gasless transactions.
+- **Upgrades (`upgradeTo`, `upgradeToAndCall`):** move an account to another
+  implementation that the Tokenbound guardian contract trusts.
+- **Reads:** the owner and top-level owner, `state()`, lock status, and
+  permission and override lookups. `state()` changes on every account action,
+  so apps can use it to detect stale signatures.
+- **Contract signatures:** sign in the `v = 0` format, so a nested account or a
+  permitted contract can sign for the account. `signMessage` only produces the
+  owner's ordinary signature.
+- **More cross-chain routes:** the contract also accepts calls from the
+  owner's account on Ethereum to its counterpart on OP Stack chains, and from
+  any bridge executor the guardian trusts (upstream has one for Polygon). The
+  SDK only covers LayerZero.
+
+## Potential changes: test infrastructure
 
 - **Have anvil retry longer after a 429.** Every fork endpoint the tests use
   is rate-limited:
