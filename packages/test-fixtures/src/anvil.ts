@@ -68,6 +68,16 @@ export const ANVIL_CONFIG = {
 }
 
 /**
+ * How long anvil keeps retrying a fork request after a 429. Every endpoint the
+ * suites fork is rate-limited: CI's free dRPC key allows 25 requests a second,
+ * and the fallbacks are public RPCs. Anvil's default of 5 retries gave up in CI
+ * with "Max retries exceeded". Each retry waits the same backoff (milliseconds),
+ * so this allows about 40s per request. The vitest configs raise testTimeout to
+ * match.
+ */
+const FORK_RETRY = { retries: 20, forkRetryBackoff: 2000 }
+
+/**
  * A fresh mainnet fork, managed by prool. Call `start()` in beforeAll and
  * `stop()` in afterAll; `url` is valid before start.
  *
@@ -82,6 +92,7 @@ export function createForkInstance() {
 			host: "127.0.0.1",
 			port: 8545,
 			forkUrl: FORK_URL,
+			...FORK_RETRY,
 			// Omitted entirely when unset, so anvil forks from the head.
 			...(FORK_BLOCK_NUMBER === undefined
 				? {}
@@ -112,7 +123,7 @@ export const BASE_FORK_URL =
  */
 export function createBaseForkInstance() {
 	return Instance.anvil(
-		{ host: "127.0.0.1", port: 8546, forkUrl: BASE_FORK_URL },
+		{ host: "127.0.0.1", port: 8546, forkUrl: BASE_FORK_URL, ...FORK_RETRY },
 		{ timeout: ANVIL_CONFIG.TIMEOUT },
 	)
 }

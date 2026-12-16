@@ -10,6 +10,9 @@ export default defineConfig({
 		// signers can never leak into another's.
 		fileParallelism: false,
 		sequence: { concurrent: false },
+		// Fork requests can spend a while waiting out the endpoint's rate limit
+		// (FORK_RETRY in @tokenbound/test-fixtures), past vitest's 5s default.
+		testTimeout: 60_000,
 
 		exclude: ["**/node_modules/**", "**/dist/**"],
 	},

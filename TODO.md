@@ -94,26 +94,6 @@ be thin wrappers in both clients and the viem actions. (Compared against
 
 ## Potential changes: test infrastructure
 
-- **Have anvil retry longer after a 429.** Every fork endpoint the tests use
-  is rate-limited:
-  - CI's mainnet forks use a personal free dRPC key, from the
-    `VITE_ANVIL_MAINNET_FORK_ENDPOINT` secret. It allows 25 requests a second,
-    and about 2.5M a month from 2026-12-01.
-  - Base forks use the public `mainnet.base.org` everywhere. On 2026-11-30 the
-    key was tried for Base too. It hit "You reached free plan rate limit" at
-    low request volume, both locally and in CI, so the Base secret was
-    removed. dRPC's docs say some networks have their own free-tier limits.
-    `ci.yml` still passes `secrets.VITE_ANVIL_BASE_FORK_ENDPOINT`. While the
-    secret is unset it arrives empty, and the tests use the default.
-  - Local runs and PRs from forks have no key: PRs from forks don't get
-    secrets. They fork mainnet through a public RPC, `eth.drpc.org` by
-    default, whose 429s have failed both CI and the pre-commit hook.
-  - Fix: raise anvil's `retries` and `forkRetryBackoff` in
-    `createForkInstance` and `createBaseForkInstance`, for every endpoint.
-    prool passes both through. Anvil would then wait out the limit instead of
-    failing.
-  - The fork tests' 5-second timeout would need raising too.
-  - Not tried yet.
 - **Let the ethers suites share the SDK's fork settings.** The ethers suites
   only read `.env` files in `packages/ethers`, so endpoints set for the SDK
   don't reach them. Without their own file they fall back to `eth.drpc.org`.
