@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint and format check
+        run: pnpm biome ci .
+
+      - name: Typecheck @tokenbound/sdk
+        run: pnpm --filter @tokenbound/sdk exec tsc --noEmit
+
+      - name: Build @tokenbound/sdk
+        run: pnpm --filter @tokenbound/sdk build
+
+      - name: Typecheck @tokenbound/ethers
+        run: pnpm --filter @tokenbound/ethers exec tsc --noEmit
+
+      - name: Build @tokenbound/ethers
+        run: pnpm --filter @tokenbound/ethers build
+
+      # Fails if tests, examples, stats.html, coverage or raw sources would be
+      # published, and reports packed/unpacked sizes so regressions are visible.
+      - name: Validate published package contents
+        run: node scripts/validate-package-contents.mjs
+
+      - name: Assert @tokenbound/sdk pulls in no ethers
+        run: |
+          if pnpm --filter @tokenbound/sdk why ethers 2>/dev/null | grep -q 'ethers@'; then
+            echo "::error::@tokenbound/sdk must not depend on ethers"
+            pnpm --filter @tokenbound/sdk why ethers
+            exit 1
+          fi
+          echo "✓ @tokenbound/sdk has no ethers in its dependency graph"
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build @tokenbound/sdk
+        run: pnpm --filter @tokenbound/sdk build
+
+      # Deterministic protocol + viem extension tests, including the
+      # type-level assertions (expectTypeOf) for the .extend() surface.
+      - name: Unit and type tests (@tokenbound/sdk)
+        run: pnpm --filter @tokenbound/sdk exec vitest --watch=false --typecheck run src/test/unit/
+
+      # ethers v5 and v6 are exercised independently, each against its own fork,
+      # across both the ERC-6551 V2 (legacy) and V3 deployments. The suites run
+      # as separate vitest processes because ethers caches nonces per provider.
+      - name: Ethers v5/v6 tests (@tokenbound/ethers)
+        run: pnpm --filter @tokenbound/ethers test
+        env:
+          VITE_ANVIL_MAINNET_FORK_ENDPOINT: ${{ secrets.VITE_ANVIL_MAINNET_FORK_ENDPOINT }}
+          VITE_ANVIL_BASE_FORK_ENDPOINT: ${{ secrets.VITE_ANVIL_BASE_FORK_ENDPOINT }}
+
+      # Anvil-backed viem integration suite.
+      - name: Integration tests (@tokenbound/sdk)
+        run: pnpm --filter @tokenbound/sdk test
+        env:
+          VITE_ANVIL_MAINNET_FORK_ENDPOINT: ${{ secrets.VITE_ANVIL_MAINNET_FORK_ENDPOINT }}
+          VITE_ANVIL_BASE_FORK_ENDPOINT: ${{ secrets.VITE_ANVIL_BASE_FORK_ENDPOINT }}
+
+  # The oldest viem the published peer range allows. Everything else here runs
+  # on the catalog's viem, which would not notice the range becoming untrue.
+  viem-minimum:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # Read from the peer ranges, so the job follows them when they change.
+      - name: Install the minimum viem
+        run: |
+          min=$(node -p "require('./packages/sdk/package.json').peerDependencies.viem.replace('^', '')")
+          sed -i.bak -E "s/^  viem: .*/  viem: $min/" pnpm-workspace.yaml
+          pnpm install --no-frozen-lockfile
+          for pkg in sdk ethers; do
+            range=$(node -p "require('./packages/$pkg/package.json').peerDependencies.viem")
+            installed=$(node -p "require('./packages/$pkg/node_modules/viem/package.json').version")
+            echo "$pkg: peer range $range, installed $installed"
+            if [ "$range" != "^$installed" ]; then
+              echo "::error::@tokenbound/$pkg declares viem $range but is being tested on $installed"
+              exit 1
+            fi
+          done
+
+      - name: Build packages
+        run: pnpm build
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      # Includes signMessage.test.ts: viem before 2.16.0 signs raw bytes that it
+      # should reject.
+      - name: Unit and type tests (@tokenbound/sdk)
+        run: pnpm test:unit
+
+      - name: Ethers offline tests (@tokenbound/ethers)
+        run: |
+          pnpm --filter @tokenbound/ethers test:versions
+          pnpm --filter @tokenbound/ethers test:execute
+          pnpm --filter @tokenbound/ethers test:lock

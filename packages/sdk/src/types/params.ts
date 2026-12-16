@@ -1,8 +1,8 @@
-import type { WalletClient, PublicClient, Chain } from "viem"
-import type { Prettify } from "./prettify"
-import type { UniversalSignableMessage, CallOperation, Call3 } from "."
+import type { Chain, PublicClient, SignableMessage, WalletClient } from "viem"
+import type { ERC_6551_LEGACY_V2 } from "../protocol/constants"
+import type { Call3, CallOperation } from "."
 import type { PossibleENSAddress } from "./addresses"
-import type { ERC_6551_LEGACY_V2 } from "../constants"
+import type { Prettify } from "./prettify"
 
 export const NFTTokenType = {
 	ERC721: "ERC721",
@@ -60,13 +60,15 @@ export type ERC20TransferParams = Prettify<{
 }>
 
 type ImplementationAddress =
-	| `0x${string}`
-	| typeof ERC_6551_LEGACY_V2.IMPLEMENTATION.ADDRESS
+	`0x${string}` | typeof ERC_6551_LEGACY_V2.IMPLEMENTATION.ADDRESS
 
 export type TokenboundClientOptions = Prettify<{
-	chainId?: number
-	chain?: Chain
-	signer?: any
+	/**
+	 * The viem Chain to operate on. Required: the SDK no longer maps a bare
+	 * chainId to a Chain, because doing so pulled every viem chain into
+	 * consumer bundles. Import the chain you need from `viem/chains`.
+	 */
+	chain: Chain
 	walletClient?: WalletClient
 	publicClient?: PublicClient
 	publicClientRPCUrl?: string
@@ -109,9 +111,46 @@ export type ExecuteCallParams = Prettify<{
 export type PrepareExecuteCallParams = ExecuteCallParams
 
 export type ExecuteParams = Prettify<
-	ExecuteCallParams & { operation?: CallOperation; chainId?: number }
+	ExecuteCallParams & {
+		/**
+		 * How the account runs the call. Leave unset: the default, `CALL`, is
+		 * right for almost everything. See `CALL_OPERATIONS`.
+		 */
+		operation?: CallOperation
+		chainId?: number
+	}
 >
 export type PrepareExecutionParams = ExecuteParams
+
+/** One call in an `executeBatch`. */
+export type BatchCall = Prettify<{
+	to: `0x${string}`
+	value: bigint
+	data: string
+	/**
+	 * How the account runs this call. Leave unset: the default, `CALL`, is
+	 * right for almost everything. See `CALL_OPERATIONS`.
+	 */
+	operation?: CallOperation
+}>
+
+export type ExecuteBatchParams = Prettify<{
+	account: `0x${string}`
+	/** Run in order, in one transaction. If one call reverts, they all do. */
+	calls: readonly BatchCall[]
+}>
+export type PrepareExecuteBatchParams = ExecuteBatchParams
+
+export type LockParams = Prettify<{
+	account: `0x${string}`
+	/** When the lock ends. At most 365 days after the transaction lands. */
+	lockedUntil: Date
+}>
+export type PrepareLockParams = LockParams
+
+export type CheckLockParams = Prettify<{
+	account: `0x${string}`
+}>
 
 export type ValidSignerParams = Prettify<{
 	account: `0x${string}`
@@ -137,5 +176,5 @@ export type BytecodeParams = Prettify<{
 }>
 
 export type SignMessageParams = Prettify<{
-	message: UniversalSignableMessage
+	message: SignableMessage
 }>

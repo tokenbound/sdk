@@ -4,3 +4,16 @@ packages:
   # exclude packages that are inside test directories
   - '!**/test/**'
   - '!**/6551contracts/**'
+# One version of each shared tool across the workspace, referenced as
+# "catalog:". Published packages get the real range substituted on publish.
+catalog:
+  "@biomejs/biome": 2.6.11
+  typescript: ^5.9.3
+  viem: ~2.58.13
+  vite: ^5.4.21
+  tsdown: 0.23.10
+  vitest: ^1.6.1
+
+# Here rather than in package.json's "pnpm" field, which pnpm 11+ ignores.
+overrides:
+  "@walletconnect/logger>pino": 10.0.0
