@@ -18,22 +18,22 @@ deconstruction) is reused from `@tokenbound/sdk` — nothing is reimplemented he
 ## Installation
 
 ```bash
-npm install @tokenbound/ethers ethers
+npm install @tokenbound/ethers ethers viem
 ```
 
 <details>
 <summary>pnpm / yarn / bun</summary>
 
 ```bash
-pnpm add @tokenbound/ethers ethers
+pnpm add @tokenbound/ethers ethers viem
 ```
 
 ```bash
-yarn add @tokenbound/ethers ethers
+yarn add @tokenbound/ethers ethers viem
 ```
 
 ```bash
-bun add @tokenbound/ethers ethers
+bun add @tokenbound/ethers ethers viem
 ```
 
 </details>

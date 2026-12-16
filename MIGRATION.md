@@ -120,22 +120,22 @@ it is now also a compile error.
 ## 2. Current `@tokenbound/sdk` + ethers v5 → `@tokenbound/ethers`
 
 ```bash
-npm install @tokenbound/ethers
+npm install @tokenbound/ethers viem
 ```
 
 <details>
 <summary>pnpm / yarn / bun</summary>
 
 ```bash
-pnpm add @tokenbound/ethers
+pnpm add @tokenbound/ethers viem
 ```
 
 ```bash
-yarn add @tokenbound/ethers
+yarn add @tokenbound/ethers viem
 ```
 
 ```bash
-bun add @tokenbound/ethers
+bun add @tokenbound/ethers viem
 ```
 
 </details>
