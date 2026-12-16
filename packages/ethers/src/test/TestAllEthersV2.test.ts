@@ -199,15 +199,15 @@ describe.each([{ version: 5 as const }, { version: 6 as const }])(
 					tokenId,
 				})
 
-				const prepared = await tokenboundClient.prepareExecuteCall({
+				const preparedExecuteCall = await tokenboundClient.prepareExecuteCall({
 					account,
 					to: getAddress(ANVIL_ACCOUNTS[1].address),
 					value: 0n,
 					data: "0x",
 				})
 
-				expect(prepared.to).toBe(account)
-				expect(prepared.data).toMatch(/^0x/)
+				expect(preparedExecuteCall.to).toBe(account)
+				expect(preparedExecuteCall.data).toMatch(/^0x/)
 			},
 			TIMEOUT,
 		)

@@ -136,4 +136,4 @@ jobs:
       - name: Ethers offline tests (@tokenbound/ethers)
         run: |
           pnpm --filter @tokenbound/ethers test:versions
-          pnpm --filter @tokenbound/ethers test:operations
+          pnpm --filter @tokenbound/ethers test:execute

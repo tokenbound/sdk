@@ -61,6 +61,7 @@ describe("tokenboundActions decorator", () => {
 			"getAccount",
 			"prepareCreateAccount",
 			"prepareExecution",
+			"prepareExecuteBatch",
 			"checkAccountDeployment",
 			"checkProtocolDeployment",
 			"deconstructBytecode",
@@ -100,6 +101,7 @@ describe("tokenboundActions decorator", () => {
 		for (const method of [
 			"createAccount",
 			"execute",
+			"executeBatch",
 			"transferNFT",
 			"transferETH",
 			"transferERC20",
@@ -255,11 +257,11 @@ describe("tokenboundActions decorator", () => {
 
 	it("prepares a create-account transaction without sending it", async () => {
 		const client = publicClient.extend(tokenboundActions())
-		const tx = await client.tokenbound.prepareCreateAccount({
+		const preparedCreateAccount = await client.tokenbound.prepareCreateAccount({
 			tokenContract: TOKEN_CONTRACT,
 			tokenId: TOKEN_ID,
 		})
-		expect(tx.data).toMatch(/^0x/)
+		expect(preparedCreateAccount.data).toMatch(/^0x/)
 	})
 
 	it("composes with other decorators", () => {

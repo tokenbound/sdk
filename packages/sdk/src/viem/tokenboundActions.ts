@@ -29,7 +29,9 @@ import {
 	createAccount,
 	deconstructBytecode,
 	type ExecuteActionParams,
+	type ExecuteBatchActionParams,
 	execute,
+	executeBatch,
 	type GetAccountActionParams,
 	getAccount,
 	getNFT,
@@ -37,6 +39,7 @@ import {
 	type PrepareCreateAccountActionParams,
 	type ProtocolDeploymentStatus,
 	prepareCreateAccount,
+	prepareExecuteBatch,
 	prepareExecution,
 	signMessage,
 	type TokenboundConfig,
@@ -59,6 +62,8 @@ export type TokenboundPublicActions = {
 	) => Promise<MultiCallTx | CallData>
 	/** Encodes an execution against a tokenbound account without sending it. */
 	prepareExecution: (params: ExecuteActionParams) => Promise<CallData>
+	/** Encodes a batch of calls from a tokenbound account without sending it. */
+	prepareExecuteBatch: (params: ExecuteBatchActionParams) => Promise<CallData>
 	/** Returns true when the account has been deployed on-chain. */
 	checkAccountDeployment: (params: {
 		accountAddress: Address
@@ -86,6 +91,8 @@ export type TokenboundWalletActions = {
 	) => Promise<{ account: Address; txHash: Hex }>
 	/** Executes a call from a tokenbound account. */
 	execute: (params: ExecuteActionParams) => Promise<Hex>
+	/** Runs a batch of calls from a tokenbound account in one transaction. */
+	executeBatch: (params: ExecuteBatchActionParams) => Promise<Hex>
 	/** Transfers an ERC721/ERC1155 out of a tokenbound account. */
 	transferNFT: (params: TransferNFTActionParams) => Promise<Hex>
 	/** Transfers ETH out of a tokenbound account. */
@@ -137,6 +144,8 @@ export function tokenboundActions(config: TokenboundConfig = {}) {
 				prepareCreateAccount(viemClient, params, config),
 			prepareExecution: (params) =>
 				prepareExecution(viemClient, params, config),
+			prepareExecuteBatch: (params) =>
+				prepareExecuteBatch(viemClient, params, config),
 			checkAccountDeployment: (params) =>
 				checkAccountDeployment(viemClient, params),
 			checkProtocolDeployment: () =>
@@ -146,6 +155,7 @@ export function tokenboundActions(config: TokenboundConfig = {}) {
 			isValidSigner: (params) => isValidSigner(viemClient, params, config),
 			createAccount: (params) => createAccount(walletClient, params, config),
 			execute: (params) => execute(walletClient, params, config),
+			executeBatch: (params) => executeBatch(walletClient, params, config),
 			transferNFT: (params) => transferNFT(walletClient, params, config),
 			transferETH: (params) => transferETH(walletClient, params, config),
 			transferERC20: (params) => transferERC20(walletClient, params, config),

@@ -171,12 +171,12 @@ describe("isCustomImplementation", () => {
 
 describe("prepareCreateAccountTx", () => {
 	it("routes standard V3 creation through multicall3", async () => {
-		const tx = await prepareCreateAccountTx(
+		const preparedCreateAccount = await prepareCreateAccountTx(
 			{ tokenContract: TOKEN_CONTRACT, tokenId: TOKEN_ID, chainId: CHAIN_ID },
 			resolveDeployment({}),
 		)
-		expect(isHex(tx.data as string)).toBe(true)
-		expect(tx.value).toBe(0n)
+		expect(isHex(preparedCreateAccount.data as string)).toBe(true)
+		expect(preparedCreateAccount.value).toBe(0n)
 	})
 
 	it("returns a direct registry call for custom implementations", async () => {
@@ -186,11 +186,13 @@ describe("prepareCreateAccountTx", () => {
 			),
 			registryAddress: ERC_6551_DEFAULT.REGISTRY.ADDRESS,
 		})
-		const tx = await prepareCreateAccountTx(
+		const preparedCreateAccount = await prepareCreateAccountTx(
 			{ tokenContract: TOKEN_CONTRACT, tokenId: TOKEN_ID, chainId: CHAIN_ID },
 			deployment,
 		)
-		expect(getAddress(tx.to as string)).toBe(ERC_6551_DEFAULT.REGISTRY.ADDRESS)
+		expect(getAddress(preparedCreateAccount.to as string)).toBe(
+			ERC_6551_DEFAULT.REGISTRY.ADDRESS,
+		)
 	})
 
 	it("rejects appendedCalls on the legacy V2 implementation", async () => {

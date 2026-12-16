@@ -13,8 +13,10 @@ import {
 	type Hex,
 	hexToNumber,
 	isAddressEqual,
+	isHex,
 } from "viem"
 import type {
+	BatchCall,
 	Call3,
 	CallData,
 	MultiCallTx,
@@ -263,6 +265,20 @@ export async function prepareCreateAccountTx(
 }
 
 /**
+ * Throws unless `data` is 0x-prefixed hex with an even number of digits.
+ * Without this, malformed `data` is encoded anyway: `"0xabc"` would reach the
+ * account as `0x0abc`. An empty string passes: it has always been sent as `0x`.
+ */
+export function assertCallData(data: string, label = "data"): void {
+	if (data === "") return
+	if (!isHex(data, { strict: true }) || data.length % 2 !== 0) {
+		throw new Error(
+			`${label} must be 0x-prefixed hex with an even number of digits, got "${data.slice(0, 12)}${data.length > 12 ? "…" : ""}".`,
+		)
+	}
+}
+
+/**
  * Throws if an execution's `operation` can't be sent as asked. Legacy V2
  * accounts and cross-chain calls only support `CALL`; anything else would be
  * sent as a `CALL` without the caller knowing.
@@ -308,6 +324,48 @@ export function encodeExecution(params: {
 			abi: ERC_6551_DEFAULT.IMPLEMENTATION.ABI,
 			functionName: "execute",
 			args: [to, value, data, operation],
+		}),
+	}
+}
+
+/**
+ * Encodes a V3 `executeBatch`: the account runs every call in order, in one
+ * transaction, and reverts them all if one fails. Each call's `operation`
+ * defaults to `CALL`. Throws on a legacy V2 deployment, an empty batch, or
+ * malformed `data`.
+ */
+export function encodeExecuteBatch(
+	params: { account: Address; calls: readonly BatchCall[] },
+	deployment: Pick<ResolvedDeployment, "supportsV3">,
+): CallData {
+	const { account, calls } = params
+
+	if (!deployment.supportsV3) {
+		throw new Error(
+			"executeBatch needs a V3 account. Legacy V2 accounts don't support it.",
+		)
+	}
+	if (calls.length === 0) {
+		throw new Error("executeBatch needs at least one call.")
+	}
+	calls.forEach((call, i) => {
+		assertCallData(call.data, `calls[${i}].data`)
+	})
+
+	return {
+		to: account,
+		value: 0n,
+		data: encodeFunctionData({
+			abi: ERC_6551_DEFAULT.IMPLEMENTATION.ABI,
+			functionName: "executeBatch",
+			args: [
+				calls.map(({ to, value, data, operation = CALL_OPERATIONS.CALL }) => ({
+					to,
+					value,
+					data: data as Hex,
+					operation,
+				})),
+			],
 		}),
 	}
 }

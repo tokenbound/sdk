@@ -70,18 +70,18 @@ const clients = (version?: typeof TBVersion.V2) => [
 
 describe.each(clients())("$name (V3)", ({ client }) => {
 	it("defaults to CALL", async () => {
-		const prepared = await client.prepareExecution(execution)
-		expect(encodedOperation(prepared.data)).toBe(CALL_OPERATIONS.CALL)
+		const preparedExecution = await client.prepareExecution(execution)
+		expect(encodedOperation(preparedExecution.data)).toBe(CALL_OPERATIONS.CALL)
 	})
 
 	it.each(Object.entries(CALL_OPERATIONS))(
 		"encodes %s as given",
 		async (_, operation) => {
-			const prepared = await client.prepareExecution({
+			const preparedExecution = await client.prepareExecution({
 				...execution,
 				operation: operation as CallOperation,
 			})
-			expect(encodedOperation(prepared.data)).toBe(operation)
+			expect(encodedOperation(preparedExecution.data)).toBe(operation)
 		},
 	)
 

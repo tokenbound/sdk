@@ -123,6 +123,25 @@ export type ExecuteParams = Prettify<
 >
 export type PrepareExecutionParams = ExecuteParams
 
+/** One call in an `executeBatch`. */
+export type BatchCall = Prettify<{
+	to: `0x${string}`
+	value: bigint
+	data: string
+	/**
+	 * How the account runs this call. Leave unset: the default, `CALL`, is
+	 * right for almost everything. See `CALL_OPERATIONS`.
+	 */
+	operation?: CallOperation
+}>
+
+export type ExecuteBatchParams = Prettify<{
+	account: `0x${string}`
+	/** Run in order, in one transaction. If one call reverts, they all do. */
+	calls: readonly BatchCall[]
+}>
+export type PrepareExecuteBatchParams = ExecuteBatchParams
+
 export type ValidSignerParams = Prettify<{
 	account: `0x${string}`
 	data?: string

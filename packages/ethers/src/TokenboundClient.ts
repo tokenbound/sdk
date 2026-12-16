@@ -6,7 +6,9 @@
 // layer — nothing is reimplemented here.
 
 import {
+	assertCallData,
 	assertExecutionOperation,
+	type BatchCall,
 	CALL_OPERATIONS,
 	type CallData,
 	type CreateAccountParams,
@@ -14,10 +16,12 @@ import {
 	ERC_6551_DEFAULT,
 	type ERC20TransferParams,
 	type ETHTransferParams,
+	type ExecuteBatchParams,
 	type ExecuteParams,
 	encodeCrossChainCall,
 	encodeERC20Transfer,
 	encodeETHTransfer,
+	encodeExecuteBatch,
 	encodeExecuteCall,
 	encodeExecution,
 	encodeNFTTransfer,
@@ -63,9 +67,11 @@ export type TokenboundEthersClientOptions = {
 // (or a shared helper typed against one) must see identical shapes. Re-exported
 // below so `import type { GetAccountParams } from "@tokenbound/ethers"` works.
 export type {
+	BatchCall,
 	CreateAccountParams,
 	ERC20TransferParams,
 	ETHTransferParams,
+	ExecuteBatchParams,
 	ExecuteParams,
 	GetAccountParams,
 	NFTTransferParams,
@@ -168,11 +174,16 @@ export class TokenboundClient {
 	): Promise<{ account: Address; txHash: Hex }> {
 		const { tokenContract, tokenId, salt = 0, chainId = this.chainId } = params
 
-		const account = this.getAccount({ tokenContract, tokenId, chainId, salt })
-		const prepared = await this.prepareCreateAccount(params)
-		const txHash = await this.sendPrepared(prepared)
+		const computedAcct = this.getAccount({
+			tokenContract,
+			tokenId,
+			chainId,
+			salt,
+		})
+		const preparedCreateAccount = await this.prepareCreateAccount(params)
+		const txHash = await this.sendTransaction(preparedCreateAccount)
 
-		return { account, txHash }
+		return { account: computedAcct, txHash }
 	}
 
 	/**
@@ -186,6 +197,7 @@ export class TokenboundClient {
 			)
 		}
 		const { account, to, value, data } = params
+		assertCallData(data)
 		return await encodeExecuteCall({ account, to, value, data })
 	}
 
@@ -194,8 +206,8 @@ export class TokenboundClient {
 	 * @deprecated available for legacy V2 deployments. Use execute().
 	 */
 	public async executeCall(params: ExecuteParams): Promise<Hex> {
-		const prepared = await this.prepareExecuteCall(params)
-		return await this.sendPrepared(prepared)
+		const preparedExecuteCall = await this.prepareExecuteCall(params)
+		return await this.sendTransaction(preparedExecuteCall)
 	}
 
 	/**
@@ -220,6 +232,7 @@ export class TokenboundClient {
 			supportsV3: this.deployment.supportsV3,
 			crossChain: chainId !== this.chainId,
 		})
+		assertCallData(data)
 
 		if (!this.deployment.supportsV3) {
 			return await this.prepareExecuteCall(params)
@@ -262,8 +275,29 @@ export class TokenboundClient {
 	public async execute(params: ExecuteParams): Promise<Hex> {
 		// prepareExecution checks `operation` and falls back to the legacy V2
 		// executeCall encoding on V2 deployments.
-		const prepared = await this.prepareExecution(params)
-		return await this.sendPrepared(prepared)
+		const preparedExecution = await this.prepareExecution(params)
+		return await this.sendTransaction(preparedExecution)
+	}
+
+	/**
+	 * Returns a prepared transaction that runs several calls from a tokenbound
+	 * account, in order. If one reverts, they all do. V3 accounts only, on the
+	 * client's own chain. Each call's `operation` defaults to `CALL`.
+	 */
+	public async prepareExecuteBatch(
+		params: ExecuteBatchParams,
+	): Promise<CallData> {
+		return encodeExecuteBatch(params, this.deployment)
+	}
+
+	/**
+	 * Runs several calls from a tokenbound account in one transaction, in
+	 * order. If one reverts, they all do. V3 accounts only, on the client's own
+	 * chain.
+	 */
+	public async executeBatch(params: ExecuteBatchParams): Promise<Hex> {
+		const preparedBatch = await this.prepareExecuteBatch(params)
+		return await this.sendTransaction(preparedBatch)
 	}
 
 	/** Checks whether the signer is a valid signer for a tokenbound account. */
@@ -433,7 +467,7 @@ export class TokenboundClient {
 	}
 
 	/** Sends a prepared transaction through the ethers signer. */
-	private async sendPrepared(tx: CallData | MultiCallTx): Promise<Hex> {
+	private async sendTransaction(tx: CallData | MultiCallTx): Promise<Hex> {
 		return await this.adapter.sendTransaction({
 			to: tx.to as Address,
 			value: tx.value ?? 0n,

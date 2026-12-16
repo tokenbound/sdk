@@ -35,10 +35,12 @@ import {
 } from "viem/actions"
 
 import {
+	assertCallData,
 	assertExecutionOperation,
 	deconstructBytecode as deconstructBytecodeFromHex,
 	encodeERC20Transfer,
 	encodeETHTransfer,
+	encodeExecuteBatch,
 	encodeNFTTransfer,
 	getAccountAddress,
 	hasBytecode,
@@ -101,6 +103,21 @@ export type ExecuteActionParams = {
 	 */
 	operation?: CallOperation
 	chainId?: number
+}
+
+export type ExecuteBatchActionParams = {
+	account: Address
+	/** Run in order, in one transaction. If one call reverts, they all do. */
+	calls: readonly {
+		to: Address
+		value: bigint
+		data: Hex
+		/**
+		 * How the account runs this call. Leave unset: the default, `CALL`, is
+		 * right for almost everything. See `CALL_OPERATIONS`.
+		 */
+		operation?: CallOperation
+	}[]
 }
 
 export type TransferNFTActionParams = {
@@ -196,7 +213,7 @@ export async function createAccount<
 	const deployment = resolveDeployment(config)
 	const chainId = params.chainId ?? clientChainId(client)
 
-	const derived = getAccountAddress(
+	const computedAcct = getAccountAddress(
 		{
 			tokenContract: params.tokenContract,
 			tokenId: params.tokenId,
@@ -206,14 +223,14 @@ export async function createAccount<
 		deployment,
 	)
 
-	const tx = await prepareCreateAccountTx(
+	const preparedCreateAccount = await prepareCreateAccountTx(
 		{ ...params, chainId, salt: params.salt },
 		deployment,
 	)
 
-	const txHash = await sendTx(client, tx)
+	const txHash = await sendTx(client, preparedCreateAccount)
 
-	return { account: derived, txHash }
+	return { account: computedAcct, txHash }
 }
 
 /**
@@ -235,6 +252,7 @@ export async function prepareExecution(
 		supportsV3: deployment.supportsV3,
 		crossChain: originChainId !== destinationChainId,
 	})
+	assertCallData(data)
 
 	if (!deployment.supportsV3) {
 		const { encodeExecuteCall } = await import("../protocol/core")
@@ -292,8 +310,36 @@ export async function execute<
 	params: ExecuteActionParams,
 	config: TokenboundConfig = {},
 ): Promise<Hex> {
-	const prepared = await prepareExecution(client, params, config)
-	return await sendTx(client, prepared)
+	const preparedExecution = await prepareExecution(client, params, config)
+	return await sendTx(client, preparedExecution)
+}
+
+/**
+ * Encodes a batch of calls from a tokenbound account, without sending it.
+ * V3 accounts only, on the client's own chain.
+ */
+export async function prepareExecuteBatch(
+	_client: Client,
+	params: ExecuteBatchActionParams,
+	config: TokenboundConfig = {},
+): Promise<CallData> {
+	return encodeExecuteBatch(params, resolveDeployment(config))
+}
+
+/**
+ * Runs a batch of calls from a tokenbound account in one transaction.
+ * V3 accounts only, on the client's own chain.
+ */
+export async function executeBatch<
+	chain extends Chain | undefined,
+	account extends Account | undefined,
+>(
+	client: TokenboundWalletClient<chain, account>,
+	params: ExecuteBatchActionParams,
+	config: TokenboundConfig = {},
+): Promise<Hex> {
+	const preparedBatch = await prepareExecuteBatch(client, params, config)
+	return await sendTx(client, preparedBatch)
 }
 
 /** Transfers an ERC721/ERC1155 out of a tokenbound account. */

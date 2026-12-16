@@ -928,6 +928,47 @@ describe.each(ENABLED_TESTS)(
 				TIMEOUT,
 			)
 
+			v3OnlyIt(
+				"can run a CALL and a CREATE2 in one executeBatch",
+				async () => {
+					await ensureETHInTBA()
+					const amount = parseUnits("0.1", 18)
+					// A different salt from the CREATE2 test, so the addresses don't collide.
+					const salt = pad(toHex(6552))
+					const expected = getContractAddress({
+						opcode: "CREATE2",
+						from: ZORA721_TBA_ADDRESS,
+						salt,
+						bytecode: CREATION_CODE,
+					})
+					const recipientBefore = await publicClient.getBalance({
+						address: ANVIL_USER_1,
+					})
+
+					const hash = await tokenboundClient.executeBatch({
+						account: ZORA721_TBA_ADDRESS,
+						calls: [
+							{ to: ANVIL_USER_1, value: amount, data: "0x" },
+							{
+								to: zeroAddress,
+								value: 0n,
+								data: concat([salt, CREATION_CODE]),
+								operation: CALL_OPERATIONS.CREATE2,
+							},
+						],
+					})
+
+					expect((await getReceipt(hash)).status).toBe("success")
+					expect(await publicClient.getBalance({ address: ANVIL_USER_1 })).toBe(
+						recipientBefore + amount,
+					)
+					expect(await publicClient.getCode({ address: expected })).toBe(
+						RUNTIME_CODE,
+					)
+				},
+				TIMEOUT,
+			)
+
 			// Other methods in the SDK implement executeCall, like transferETH, transferNFT, etc.
 			// so they provide further assurance that executeCall is working as expected:
 		})
@@ -968,38 +1009,42 @@ describe.each(ENABLED_TESTS)(
 				})
 			})
 
-			it("can transferETH to an ENS with the TBA", async () => {
-				await ensureETHInTBA()
-				// Assert the delta rather than absolute balances, so this test does not
-				// depend on how much ETH earlier tests happened to spend.
-				const TRANSFER_AMOUNT = parseUnits("0.25", 18)
+			it(
+				"can transferETH to an ENS with the TBA",
+				async () => {
+					await ensureETHInTBA()
+					// Assert the delta rather than absolute balances, so this test does not
+					// depend on how much ETH earlier tests happened to spend.
+					const TRANSFER_AMOUNT = parseUnits("0.25", 18)
 
-				const balanceBefore = await publicClient.getBalance({
-					address: ZORA721_TBA_ADDRESS,
-				})
-				const ethTransferHash = await tokenboundClient.transferETH({
-					account: ZORA721_TBA_ADDRESS,
-					amount: 0.25,
-					recipientAddress: "jeebay.eth",
-				})
-				// Wait for mining: the send resolves on submission.
-				await getReceipt(ethTransferHash)
-				const balanceAfter = await publicClient.getBalance({
-					address: ZORA721_TBA_ADDRESS,
-				})
+					const balanceBefore = await publicClient.getBalance({
+						address: ZORA721_TBA_ADDRESS,
+					})
+					const ethTransferHash = await tokenboundClient.transferETH({
+						account: ZORA721_TBA_ADDRESS,
+						amount: 0.25,
+						recipientAddress: "jeebay.eth",
+					})
+					// Wait for mining: the send resolves on submission.
+					await getReceipt(ethTransferHash)
+					const balanceAfter = await publicClient.getBalance({
+						address: ZORA721_TBA_ADDRESS,
+					})
 
-				testLog(
-					"BEFORE: ",
-					formatEther(balanceBefore),
-					"AFTER: ",
-					formatEther(balanceAfter),
-				)
+					testLog(
+						"BEFORE: ",
+						formatEther(balanceBefore),
+						"AFTER: ",
+						formatEther(balanceAfter),
+					)
 
-				await vi.waitFor(() => {
-					expect(ethTransferHash).toMatch(ADDRESS_REGEX)
-					expect(balanceBefore - balanceAfter).toBe(TRANSFER_AMOUNT)
-				})
-			})
+					await vi.waitFor(() => {
+						expect(ethTransferHash).toMatch(ADDRESS_REGEX)
+						expect(balanceBefore - balanceAfter).toBe(TRANSFER_AMOUNT)
+					})
+				},
+				TIMEOUT,
+			)
 
 			it("will not allow transferNFT 721 with an amount other than 1", async () => {
 				vi.spyOn(console, "error")

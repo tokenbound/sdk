@@ -59,7 +59,6 @@ The V3 account contract supports more than the SDK exposes. Most of these would
 be thin wrappers in both clients and the viem actions. (Compared against
 `tokenbound/contracts`, unchanged since March 2024, and the SDK's V3 ABI.)
 
-- **`executeBatch`:** several calls from one account in one transaction.
 - **`executeNested`:** the owner at the top of a nesting chain runs calls on an
   inner account directly, even if the accounts in between aren't deployed. The
   SDK would build the ownership proof.

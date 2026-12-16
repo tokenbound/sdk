@@ -8,9 +8,11 @@ export { CALL_OPERATIONS, type CallOperation } from "@tokenbound/sdk"
 export { type EthersAdapter, resolveAdapter } from "./adapter"
 export { detectEthersVersion } from "./detect"
 export {
+	type BatchCall,
 	type CreateAccountParams,
 	type ERC20TransferParams,
 	type ETHTransferParams,
+	type ExecuteBatchParams,
 	type ExecuteParams,
 	type GetAccountParams,
 	type NFTTransferParams,

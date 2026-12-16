@@ -6,12 +6,14 @@
 // Library-independent protocol layer: deterministic derivation and pure
 // calldata encoding, usable without any client.
 export {
+	assertCallData,
 	assertExecutionOperation,
 	computeAccount,
 	deconstructBytecode,
 	encodeCrossChainCall,
 	encodeERC20Transfer,
 	encodeETHTransfer,
+	encodeExecuteBatch,
 	encodeExecuteCall,
 	encodeExecution,
 	encodeNFTTransfer,
@@ -49,6 +51,7 @@ export {
 	TokenboundClient,
 } from "./TokenboundClient"
 export type {
+	BatchCall,
 	BytecodeParams,
 	Call3,
 	CallData,
@@ -57,6 +60,7 @@ export type {
 	CreateAccountParams,
 	ERC20TransferParams,
 	ETHTransferParams,
+	ExecuteBatchParams,
 	ExecuteCallParams,
 	ExecuteParams,
 	GetAccountParams,
@@ -65,6 +69,7 @@ export type {
 	NFTTransferParams,
 	PossibleENSAddress,
 	PrepareCreateAccountParams,
+	PrepareExecuteBatchParams,
 	PrepareExecuteCallParams,
 	PrepareExecutionParams,
 	Prettify,

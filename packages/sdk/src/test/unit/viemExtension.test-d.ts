@@ -87,8 +87,11 @@ describe("viem extension typing", () => {
 		assertTypes(async () => {
 			const client = publicClient.extend(tokenboundActions())
 
-			const prepared = await client.tokenbound.prepareCreateAccount(TOKEN)
-			expectTypeOf(prepared).toEqualTypeOf<MultiCallTx | CallData>()
+			const preparedCreateAccount =
+				await client.tokenbound.prepareCreateAccount(TOKEN)
+			expectTypeOf(preparedCreateAccount).toEqualTypeOf<
+				MultiCallTx | CallData
+			>()
 
 			const execution = await client.tokenbound.prepareExecution({
 				account: TOKEN.tokenContract,
@@ -119,7 +122,9 @@ describe("viem extension typing", () => {
 	it("narrows a public client to read-only tokenbound actions", () => {
 		const client = publicClient.extend(tokenboundActions())
 		expectTypeOf(client.tokenbound).toHaveProperty("getAccount")
+		expectTypeOf(client.tokenbound).toHaveProperty("prepareExecuteBatch")
 		expectTypeOf(client.tokenbound).not.toHaveProperty("execute")
+		expectTypeOf(client.tokenbound).not.toHaveProperty("executeBatch")
 	})
 
 	it("exposes write actions for the wagmi `Address | undefined` shape", () => {

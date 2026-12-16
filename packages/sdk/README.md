@@ -162,7 +162,8 @@ publicClient.tokenbound.createAccount({ tokenContract, tokenId })
 | --- | --- |
 | `getAccount` | `createAccount` |
 | `prepareCreateAccount` | `execute` |
-| `prepareExecution` | `transferNFT` |
+| `prepareExecution` | `executeBatch` |
+| `prepareExecuteBatch` | `transferNFT` |
 | `checkAccountDeployment` | `transferETH` |
 | `checkProtocolDeployment` | `transferERC20` |
 | `deconstructBytecode` | `signMessage` |
@@ -198,10 +199,32 @@ const preparedCall = await tokenboundClient.prepareExecution({
 const hash = await walletClient.sendTransaction(preparedCall)
 ```
 
+`data` must be `0x`-prefixed hex, or `""` for none. Anything else throws before a
+transaction is sent.
+
+### Batch calls
+
+`executeBatch` runs several calls from an account in one transaction, in order.
+If one reverts, they all do. `prepareExecuteBatch` returns the transaction
+without sending it.
+
+```ts
+await tokenboundClient.executeBatch({
+  account,
+  calls: [
+    { to: tokenAddress, value: 0n, data: approveData },
+    { to: marketAddress, value: 0n, data: buyData },
+  ],
+})
+```
+
+Batches need a V3 account and run on the client's own chain.
+
 ### Execution operations
 
-`execute` and `prepareExecution` take an optional `operation`. **Leave it
-unset.** The default, `CALL`, is right for almost everything.
+`execute`, `prepareExecution` and each call in a batch take an optional
+`operation`. **Leave it unset.** The default, `CALL`, is right for almost
+everything.
 
 | `operation` | What it does | Use it for |
 | --- | --- | --- |

@@ -398,12 +398,13 @@ describe.each(ENABLED_TESTS)(
 
 			it("can prepareCreateAccount", async () => {
 				await ensureMintedNFTs()
-				const prepared = await tokenboundClient.prepareCreateAccount({
-					tokenContract: zora721.proxyContractAddress,
-					tokenId: TOKENID_IN_EOA,
-				})
-				expect(prepared.to).toMatch(ADDRESS_REGEX)
-				expect(prepared.data).toMatch(/^0x/)
+				const preparedCreateAccount =
+					await tokenboundClient.prepareCreateAccount({
+						tokenContract: zora721.proxyContractAddress,
+						tokenId: TOKENID_IN_EOA,
+					})
+				expect(preparedCreateAccount.to).toMatch(ADDRESS_REGEX)
+				expect(preparedCreateAccount.data).toMatch(/^0x/)
 			})
 
 			it("can createAccount", async () => {
@@ -620,11 +621,11 @@ describe.each(ENABLED_TESTS)(
 					value: 0n,
 					data: "0x" as Hex,
 				}
-				const prepared = isV3
+				const preparedExecution = isV3
 					? await tokenboundClient.prepareExecution(execution)
 					: await tokenboundClient.prepareExecuteCall(execution)
-				expect(prepared.to).toBe(ZORA721_TBA_ADDRESS)
-				expect(prepared.data).toMatch(/^0x/)
+				expect(preparedExecution.to).toBe(ZORA721_TBA_ADDRESS)
+				expect(preparedExecution.data).toMatch(/^0x/)
 			})
 
 			it(

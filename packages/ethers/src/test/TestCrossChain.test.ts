@@ -84,12 +84,12 @@ describe.each([{ version: 5 as const }, { version: 6 as const }])(
 		it(
 			"quotes the fee through the ethers adapter",
 			async () => {
-				const prepared = await prepareCrossChain()
+				const preparedExecution = await prepareCrossChain()
 
 				// The fee is fetched via adapter.call against the forked executor, so
 				// a zero value would mean the quote never happened.
-				expect(prepared.value).toBeGreaterThan(0n)
-				expect(prepared.value).toBeLessThan(10n ** 18n)
+				expect(preparedExecution.value).toBeGreaterThan(0n)
+				expect(preparedExecution.value).toBeLessThan(10n ** 18n)
 			},
 			TIMEOUT,
 		)
@@ -97,14 +97,14 @@ describe.each([{ version: 5 as const }, { version: 6 as const }])(
 		it(
 			"targets the account, not the LayerZero executor",
 			async () => {
-				const prepared = await prepareCrossChain()
+				const preparedExecution = await prepareCrossChain()
 
 				// The account executes the LayerZero call, so the outer transaction
 				// goes to the account. Sending straight to the executor would bypass
 				// the tokenbound account entirely.
-				expect(prepared.to).toBe(SENDING_TBA)
+				expect(preparedExecution.to).toBe(SENDING_TBA)
 				// execute(address,uint256,bytes,uint8)
-				expect(prepared.data.slice(0, 10)).toBe("0x51945447")
+				expect(preparedExecution.data.slice(0, 10)).toBe("0x51945447")
 			},
 			TIMEOUT,
 		)
@@ -112,7 +112,7 @@ describe.each([{ version: 5 as const }, { version: 6 as const }])(
 		it(
 			"encodes identically to the viem core",
 			async () => {
-				const prepared = await prepareCrossChain()
+				const preparedExecution = await prepareCrossChain()
 
 				// What @tokenbound/sdk produces for the same inputs, quoted through a
 				// viem client instead of the adapter.
@@ -144,14 +144,14 @@ describe.each([{ version: 5 as const }, { version: 6 as const }])(
 					value: crossChain.value,
 				}
 
-				expect(prepared.to).toBe(expected.to)
-				expect(prepared.data).toBe(expected.data)
+				expect(preparedExecution.to).toBe(expected.to)
+				expect(preparedExecution.data).toBe(expected.data)
 				// The quotes are independent calls, so the fees can differ by the
 				// executor's per-block pricing — compare within a tolerance.
 				const delta =
-					prepared.value > expected.value
-						? prepared.value - expected.value
-						: expected.value - prepared.value
+					preparedExecution.value > expected.value
+						? preparedExecution.value - expected.value
+						: expected.value - preparedExecution.value
 				expect(delta).toBeLessThan(expected.value / 100n + 100n)
 			},
 			TIMEOUT,

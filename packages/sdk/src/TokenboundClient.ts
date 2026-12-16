@@ -13,10 +13,12 @@ import {
 } from "viem"
 import { version as TB_SDK_VERSION } from "../package.json"
 import {
+	assertCallData,
 	assertExecutionOperation,
 	deconstructBytecode as deconstructBytecodeFromHex,
 	encodeERC20Transfer,
 	encodeETHTransfer,
+	encodeExecuteBatch,
 	encodeExecuteCall,
 	encodeNFTTransfer,
 	getAccountAddress,
@@ -35,12 +37,14 @@ import {
 	type CreateAccountParams,
 	type ERC20TransferParams,
 	type ETHTransferParams,
+	type ExecuteBatchParams,
 	type ExecuteCallParams,
 	type ExecuteParams,
 	type GetAccountParams,
 	type MultiCallTx,
 	type NFTTransferParams,
 	type PrepareCreateAccountParams,
+	type PrepareExecuteBatchParams,
 	type PrepareExecuteCallParams,
 	type PrepareExecutionParams,
 	type SegmentedERC6551Bytecode,
@@ -269,6 +273,7 @@ class TokenboundClient {
 		}
 
 		const { account, to, value, data } = params
+		assertCallData(data)
 		return await encodeExecuteCall({ account, to, value, data })
 	}
 
@@ -312,6 +317,7 @@ class TokenboundClient {
 			supportsV3: this.deployment.supportsV3,
 			crossChain: chainId !== this.chainId,
 		})
+		assertCallData(data)
 
 		if (!this.deployment.supportsV3) {
 			return await this.prepareExecuteCall(params)
@@ -381,6 +387,31 @@ class TokenboundClient {
 		// executeCall encoding on V2 deployments.
 		const preparedExecution = await this.prepareExecution(params)
 		return await this.sendTransaction(preparedExecution)
+	}
+
+	/**
+	 * Returns a prepared transaction that runs several calls from a tokenbound
+	 * account, in order. V3 accounts only, on the client's own chain.
+	 * @param {string} params.account The tokenbound account address
+	 * @param {BatchCall[]} params.calls The calls to run: `{ to, value, data, operation? }`. If one reverts, they all do.
+	 * @returns a Promise with the prepared transaction. Can be sent via `sendTransaction` on a viem WalletClient.
+	 */
+	public async prepareExecuteBatch(
+		params: PrepareExecuteBatchParams,
+	): Promise<CallData> {
+		return encodeExecuteBatch(params, this.deployment)
+	}
+
+	/**
+	 * Runs several calls from a tokenbound account in one transaction, in order.
+	 * V3 accounts only, on the client's own chain.
+	 * @param {string} params.account The tokenbound account address
+	 * @param {BatchCall[]} params.calls The calls to run: `{ to, value, data, operation? }`. If one reverts, they all do.
+	 * @returns a Promise that resolves to the transaction hash
+	 */
+	public async executeBatch(params: ExecuteBatchParams): Promise<Hex> {
+		const preparedBatch = await this.prepareExecuteBatch(params)
+		return await this.sendTransaction(preparedBatch)
 	}
 
 	/**
