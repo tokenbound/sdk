@@ -407,26 +407,34 @@ describe.each(ENABLED_TESTS)(
 				expect(preparedCreateAccount.data).toMatch(/^0x/)
 			})
 
-			it("can createAccount", async () => {
-				await ensureTBA()
-				expect(ZORA721_TBA_ADDRESS).toMatch(ADDRESS_REGEX)
-				expect(
-					await tokenboundClient.checkAccountDeployment({
-						accountAddress: ZORA721_TBA_ADDRESS,
-					}),
-				).toBe(true)
-			})
+			it(
+				"can createAccount",
+				async () => {
+					await ensureTBA()
+					expect(ZORA721_TBA_ADDRESS).toMatch(ADDRESS_REGEX)
+					expect(
+						await tokenboundClient.checkAccountDeployment({
+							accountAddress: ZORA721_TBA_ADDRESS,
+						}),
+					).toBe(true)
+				},
+				TIMEOUT,
+			)
 
-			it("can createAccount with a custom salt", async () => {
-				await ensureTBA()
-				const salted = tokenboundClient.getAccount({
-					tokenContract: zora721.proxyContractAddress,
-					tokenId: TOKENID_IN_EOA,
-					salt: 6551,
-				})
-				expect(salted).toMatch(ADDRESS_REGEX)
-				expect(salted).not.toBe(ZORA721_TBA_ADDRESS)
-			})
+			it(
+				"can createAccount with a custom salt",
+				async () => {
+					await ensureTBA()
+					const salted = tokenboundClient.getAccount({
+						tokenContract: zora721.proxyContractAddress,
+						tokenId: TOKENID_IN_EOA,
+						salt: 6551,
+					})
+					expect(salted).toMatch(ADDRESS_REGEX)
+					expect(salted).not.toBe(ZORA721_TBA_ADDRESS)
+				},
+				TIMEOUT,
+			)
 
 			v3OnlyIt(
 				"can createAccount and append multicall transaction(s) that use the deployed TBA",

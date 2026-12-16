@@ -974,40 +974,44 @@ describe.each(ENABLED_TESTS)(
 		})
 
 		describe("transfers", () => {
-			it("can transferETH with the TBA", async () => {
-				await ensureETHInTBA()
-				// Assert the delta rather than absolute balances, so this test does not
-				// depend on how much ETH earlier tests happened to spend.
-				const TRANSFER_AMOUNT = parseUnits("0.25", 18)
+			it(
+				"can transferETH with the TBA",
+				async () => {
+					await ensureETHInTBA()
+					// Assert the delta rather than absolute balances, so this test does not
+					// depend on how much ETH earlier tests happened to spend.
+					const TRANSFER_AMOUNT = parseUnits("0.25", 18)
 
-				const balanceBefore = await publicClient.getBalance({
-					address: ZORA721_TBA_ADDRESS,
-				})
-				const ethTransferHash = await tokenboundClient.transferETH({
-					account: ZORA721_TBA_ADDRESS,
-					amount: 0.25,
-					recipientAddress: ANVIL_USER_1,
-				})
+					const balanceBefore = await publicClient.getBalance({
+						address: ZORA721_TBA_ADDRESS,
+					})
+					const ethTransferHash = await tokenboundClient.transferETH({
+						account: ZORA721_TBA_ADDRESS,
+						amount: 0.25,
+						recipientAddress: ANVIL_USER_1,
+					})
 
-				const transactionReceipt = await getReceipt(ethTransferHash)
+					const transactionReceipt = await getReceipt(ethTransferHash)
 
-				const balanceAfter = await publicClient.getBalance({
-					address: ZORA721_TBA_ADDRESS,
-				})
+					const balanceAfter = await publicClient.getBalance({
+						address: ZORA721_TBA_ADDRESS,
+					})
 
-				testLog(
-					"BEFORE: ",
-					formatEther(balanceBefore),
-					"AFTER: ",
-					formatEther(balanceAfter),
-				)
+					testLog(
+						"BEFORE: ",
+						formatEther(balanceBefore),
+						"AFTER: ",
+						formatEther(balanceAfter),
+					)
 
-				await vi.waitFor(() => {
-					expect(ethTransferHash).toMatch(ADDRESS_REGEX)
-					expect(transactionReceipt.status).toBe("success")
-					expect(balanceBefore - balanceAfter).toBe(TRANSFER_AMOUNT)
-				})
-			})
+					await vi.waitFor(() => {
+						expect(ethTransferHash).toMatch(ADDRESS_REGEX)
+						expect(transactionReceipt.status).toBe("success")
+						expect(balanceBefore - balanceAfter).toBe(TRANSFER_AMOUNT)
+					})
+				},
+				TIMEOUT,
+			)
 
 			it(
 				"can transferETH to an ENS with the TBA",
@@ -1061,166 +1065,186 @@ describe.each(ENABLED_TESTS)(
 				).rejects.toThrowError()
 			})
 
-			it("can transferNFT a 721 with the TBA", async () => {
-				await ensureNFTsInTBA()
-				await ensureETHInTBA()
-				const transferNFTHash = await tokenboundClient.transferNFT({
-					account: ZORA721_TBA_ADDRESS,
-					tokenType: "ERC721",
-					tokenContract: zora721.proxyContractAddress,
-					tokenId: TOKENID1_IN_TBA,
-					recipientAddress: ANVIL_USER_1,
-				})
-				// Wait for mining: the send resolves on submission.
-				await getReceipt(transferNFTHash)
+			it(
+				"can transferNFT a 721 with the TBA",
+				async () => {
+					await ensureNFTsInTBA()
+					await ensureETHInTBA()
+					const transferNFTHash = await tokenboundClient.transferNFT({
+						account: ZORA721_TBA_ADDRESS,
+						tokenType: "ERC721",
+						tokenContract: zora721.proxyContractAddress,
+						tokenId: TOKENID1_IN_TBA,
+						recipientAddress: ANVIL_USER_1,
+					})
+					// Wait for mining: the send resolves on submission.
+					await getReceipt(transferNFTHash)
 
-				const anvilAccount1NFTBalance = await getZora721Balance({
-					publicClient,
-					walletAddress: ANVIL_USER_1,
-				})
+					const anvilAccount1NFTBalance = await getZora721Balance({
+						publicClient,
+						walletAddress: ANVIL_USER_1,
+					})
 
-				await vi.waitFor(() => {
-					expect(transferNFTHash).toMatch(ADDRESS_REGEX)
-					expect(anvilAccount1NFTBalance).toBe(1n)
-				})
-			})
+					await vi.waitFor(() => {
+						expect(transferNFTHash).toMatch(ADDRESS_REGEX)
+						expect(anvilAccount1NFTBalance).toBe(1n)
+					})
+				},
+				TIMEOUT,
+			)
 
-			it("can transferNFT to an ENS with the TBA", async () => {
-				await ensureNFTsInTBA()
-				await ensureETHInTBA()
-				const transferNFTHash = await tokenboundClient.transferNFT({
-					account: ZORA721_TBA_ADDRESS,
-					tokenType: "ERC721",
-					tokenContract: zora721.proxyContractAddress,
-					tokenId: TOKENID2_IN_TBA,
-					recipientAddress: "jeebay.eth",
-				})
-				// Wait for mining: the send resolves on submission.
-				await getReceipt(transferNFTHash)
+			it(
+				"can transferNFT to an ENS with the TBA",
+				async () => {
+					await ensureNFTsInTBA()
+					await ensureETHInTBA()
+					const transferNFTHash = await tokenboundClient.transferNFT({
+						account: ZORA721_TBA_ADDRESS,
+						tokenType: "ERC721",
+						tokenContract: zora721.proxyContractAddress,
+						tokenId: TOKENID2_IN_TBA,
+						recipientAddress: "jeebay.eth",
+					})
+					// Wait for mining: the send resolves on submission.
+					await getReceipt(transferNFTHash)
 
-				const addr = await resolvePossibleENS(publicClient, "jeebay.eth")
+					const addr = await resolvePossibleENS(publicClient, "jeebay.eth")
 
-				const anvilAccount1NFTBalance = await getZora721Balance({
-					publicClient,
-					walletAddress: addr,
-				})
+					const anvilAccount1NFTBalance = await getZora721Balance({
+						publicClient,
+						walletAddress: addr,
+					})
 
-				await vi.waitFor(() => {
-					expect(transferNFTHash).toMatch(ADDRESS_REGEX)
-					expect(anvilAccount1NFTBalance).toBe(1n)
-				})
-			})
+					await vi.waitFor(() => {
+						expect(transferNFTHash).toMatch(ADDRESS_REGEX)
+						expect(anvilAccount1NFTBalance).toBe(1n)
+					})
+				},
+				TIMEOUT,
+			)
 		})
 
 		describe("minting", () => {
-			it("can mint 4 Zora 721 NFTs with the TBA", async () => {
-				await ensureETHInTBA()
-				const encodedMintFunctionData = encodeFunctionData({
-					abi: zora721.abi,
-					functionName: "purchase",
-					args: [BigInt(zora721.quantity)],
-				})
+			it(
+				"can mint 4 Zora 721 NFTs with the TBA",
+				async () => {
+					await ensureETHInTBA()
+					const encodedMintFunctionData = encodeFunctionData({
+						abi: zora721.abi,
+						functionName: "purchase",
+						args: [BigInt(zora721.quantity)],
+					})
 
-				const execution = {
-					account: ZORA721_TBA_ADDRESS,
-					to: zora721.proxyContractAddress,
-					value: zora721.mintPrice * BigInt(zora721.quantity),
-					data: encodedMintFunctionData,
-				}
+					const execution = {
+						account: ZORA721_TBA_ADDRESS,
+						to: zora721.proxyContractAddress,
+						value: zora721.mintPrice * BigInt(zora721.quantity),
+						data: encodedMintFunctionData,
+					}
 
-				const mintToTBATxHash = isV3
-					? await tokenboundClient.execute(execution)
-					: await tokenboundClient.executeCall(execution)
-				// Wait for mining: the send resolves on submission.
-				await getReceipt(mintToTBATxHash)
+					const mintToTBATxHash = isV3
+						? await tokenboundClient.execute(execution)
+						: await tokenboundClient.executeCall(execution)
+					// Wait for mining: the send resolves on submission.
+					await getReceipt(mintToTBATxHash)
 
-				const zoraBalanceInTBA = await getZora721Balance({
-					publicClient,
-					walletAddress: ZORA721_TBA_ADDRESS,
-				})
+					const zoraBalanceInTBA = await getZora721Balance({
+						publicClient,
+						walletAddress: ZORA721_TBA_ADDRESS,
+					})
 
-				testLog("721s MINTED TO TBA: ", zoraBalanceInTBA.toString())
+					testLog("721s MINTED TO TBA: ", zoraBalanceInTBA.toString())
 
-				await vi.waitFor(() => {
-					expect(mintToTBATxHash).toMatch(ADDRESS_REGEX)
-					expect(NFT_IN_EOA.tokenId).toBe(TOKENID_IN_EOA)
-					expect(zoraBalanceInTBA).toBe(4n)
-				})
-			})
+					await vi.waitFor(() => {
+						expect(mintToTBATxHash).toMatch(ADDRESS_REGEX)
+						expect(NFT_IN_EOA.tokenId).toBe(TOKENID_IN_EOA)
+						expect(zoraBalanceInTBA).toBe(4n)
+					})
+				},
+				TIMEOUT,
+			)
 
-			it("can mint an 1155 with the TBA", async () => {
-				await ensureETHInTBA()
-				const mintingAccount: `0x${string}` = ZORA721_TBA_ADDRESS
+			it(
+				"can mint an 1155 with the TBA",
+				async () => {
+					await ensureETHInTBA()
+					const mintingAccount: `0x${string}` = ZORA721_TBA_ADDRESS
 
-				const minterArguments: `0x${string}` = encodeAbiParameters(
-					parseAbiParameters("address"),
-					[mintingAccount],
-				)
+					const minterArguments: `0x${string}` = encodeAbiParameters(
+						parseAbiParameters("address"),
+						[mintingAccount],
+					)
 
-				const data = encodeFunctionData({
-					abi: zora1155.abi,
-					functionName: "mint",
-					args: [
-						zora1155.fixedPriceSalesStrategy, // IMinter1155
-						zora1155.tokenId, // uint256
-						zora1155.quantity, // uint256
-						minterArguments, // bytes
-					],
-				})
+					const data = encodeFunctionData({
+						abi: zora1155.abi,
+						functionName: "mint",
+						args: [
+							zora1155.fixedPriceSalesStrategy, // IMinter1155
+							zora1155.tokenId, // uint256
+							zora1155.quantity, // uint256
+							minterArguments, // bytes
+						],
+					})
 
-				const execution = {
-					account: mintingAccount,
-					to: zora1155.proxyContractAddress,
-					value: zora1155.mintFee * zora1155.quantity,
-					data,
-				}
+					const execution = {
+						account: mintingAccount,
+						to: zora1155.proxyContractAddress,
+						value: zora1155.mintFee * zora1155.quantity,
+						data,
+					}
 
-				const mint1155TxHash = isV3
-					? await tokenboundClient.execute(execution)
-					: await tokenboundClient.executeCall(execution)
-				// Wait for mining: the send resolves on submission.
-				await getReceipt(mint1155TxHash)
+					const mint1155TxHash = isV3
+						? await tokenboundClient.execute(execution)
+						: await tokenboundClient.executeCall(execution)
+					// Wait for mining: the send resolves on submission.
+					await getReceipt(mint1155TxHash)
 
-				const zora1155BalanceInTBA = await getZora1155Balance({
-					publicClient,
-					walletAddress: mintingAccount,
-				})
+					const zora1155BalanceInTBA = await getZora1155Balance({
+						publicClient,
+						walletAddress: mintingAccount,
+					})
 
-				testLog("1155 Balance", zora1155BalanceInTBA)
+					testLog("1155 Balance", zora1155BalanceInTBA)
 
-				await vi.waitFor(() => {
-					expect(mint1155TxHash).toMatch(ADDRESS_REGEX)
-					expect(zora1155BalanceInTBA).toBe(5n)
-				})
-			})
+					await vi.waitFor(() => {
+						expect(mint1155TxHash).toMatch(ADDRESS_REGEX)
+						expect(zora1155BalanceInTBA).toBe(5n)
+					})
+				},
+				TIMEOUT,
+			)
 
-			it("can transferNFT an 1155 with the TBA", async () => {
-				await ensure1155sInTBA()
-				const transferAmount = 2
+			it(
+				"can transferNFT an 1155 with the TBA",
+				async () => {
+					await ensure1155sInTBA()
+					const transferAmount = 2
 
-				const transferNFTHash = await tokenboundClient.transferNFT({
-					account: ZORA721_TBA_ADDRESS,
-					tokenType: "ERC1155",
-					tokenContract: zora1155.proxyContractAddress,
-					tokenId: zora1155.tokenId.toString(),
-					recipientAddress: ANVIL_USER_1,
-					amount: transferAmount,
-				})
-				// Wait for mining: the send resolves on submission.
-				await getReceipt(transferNFTHash)
+					const transferNFTHash = await tokenboundClient.transferNFT({
+						account: ZORA721_TBA_ADDRESS,
+						tokenType: "ERC1155",
+						tokenContract: zora1155.proxyContractAddress,
+						tokenId: zora1155.tokenId.toString(),
+						recipientAddress: ANVIL_USER_1,
+						amount: transferAmount,
+					})
+					// Wait for mining: the send resolves on submission.
+					await getReceipt(transferNFTHash)
 
-				const anvilAccount1_1155Balance = await getZora1155Balance({
-					publicClient,
-					walletAddress: ANVIL_USER_1,
-				})
+					const anvilAccount1_1155Balance = await getZora1155Balance({
+						publicClient,
+						walletAddress: ANVIL_USER_1,
+					})
 
-				testLog("1155 Balance", anvilAccount1_1155Balance)
+					testLog("1155 Balance", anvilAccount1_1155Balance)
 
-				await vi.waitFor(() => {
-					expect(transferNFTHash).toMatch(ADDRESS_REGEX)
-					expect(anvilAccount1_1155Balance).toBe(BigInt(transferAmount))
-				})
-			})
+					await vi.waitFor(() => {
+						expect(transferNFTHash).toMatch(ADDRESS_REGEX)
+						expect(anvilAccount1_1155Balance).toBe(BigInt(transferAmount))
+					})
+				},
+				TIMEOUT,
+			)
 		})
 
 		describe("signing", () => {
